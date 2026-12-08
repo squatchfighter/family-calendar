@@ -97,12 +97,6 @@
       "trip": true
     },
     {
-      "name": "Loraley Travel Plans",
-      "person": "family",
-      "url": "PASTE_ICS_URL_HERE",
-      "trip": true
-    },
-    {
       "name": "Trash",
       "url": "PASTE_TRASH_ICS_URL_OR_config/trash.ics",
       "trash": true
