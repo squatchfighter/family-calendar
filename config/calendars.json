@@ -60,11 +60,6 @@
   ],
   "calendars": [
     {
-      "name": "Mike's Calendar",
-      "person": "mike",
-      "url": "PASTE_ICS_URL_HERE"
-    },
-    {
       "name": "Mike - Work Travel",
       "person": "mike",
       "url": "webcal://p116-caldav.icloud.com/published/2/MTgxMTcyODgyMTgxMTcyOKcrfkrW34NhzEG2Bb-nrnX7T_aR4ro1xSyN-_wEX6cT",
@@ -79,11 +74,6 @@
       "name": "Our Calendar",
       "person": "family",
       "url": "webcal://p43-caldav.icloud.com/published/2/MTgxMTcyODgyMTgxMTcyOKcrfkrW34NhzEG2Bb-nrnUUn3q_6oILFSL5LZ1PHoLjCMbYIdXcieb5kSM8XNvmJkDm6dIsD5VjIXCCfC1y-6Y"
-    },
-    {
-      "name": "Family",
-      "person": "family",
-      "url": "PASTE_ICS_URL_HERE"
     },
     {
       "name": "Kids'",
