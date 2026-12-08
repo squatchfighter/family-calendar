@@ -44,18 +44,18 @@
   .date { font-size: 2.9vw; font-weight: 500; margin-top: 0.8vw; }
   .date .year { color: #6E7A8E; font-weight: 400; }
 
-  .second-clock { font-size: 1.55vw; color: #8C97AA; margin-top: 0.5vw; }
+  .second-clock { font-size: 1.9vw; color: #8C97AA; margin-top: 0.5vw; }
   .second-clock b { color: #C9D1DE; font-weight: 600; }
 
   /* Banners: weather warnings + trash night */
   .banners { -webkit-flex-shrink: 0; flex-shrink: 0; }
   .banner {
     display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
-    border-radius: 0.9vw; padding: 0.55vw 1.1vw; margin-bottom: 0.6vw; font-size: 1.5vw; font-weight: 600;
+    border-radius: 0.9vw; padding: 0.55vw 1.1vw; margin-bottom: 0.6vw; font-size: 1.8vw; font-weight: 600;
     white-space: nowrap; overflow: hidden;
   }
-  .banner .bi { font-size: 1.7vw; margin-right: 0.8vw; }
-  .banner small { font-size: 1.25vw; font-weight: 400; opacity: 0.85; margin-left: 0.8vw; }
+  .banner .bi { font-size: 2vw; margin-right: 0.8vw; }
+  .banner small { font-size: 1.5vw; font-weight: 400; opacity: 0.85; margin-left: 0.8vw; }
   .banner.moderate { background: #3A2E10; color: #FFD479; }
   .banner.severe { background: #46200F; color: #FFB08A; }
   .banner.extreme { background: #4A1020; color: #FF9DB0; }
@@ -68,9 +68,9 @@
     background: #161D2A; border-radius: 0.9vw; padding: 0.7vw 1vw; margin-bottom: 0.6vw;
     border-left: 0.5vw solid #8A96A8;
   }
-  .game .gi { font-size: 2vw; margin-right: 0.9vw; }
-  .game .gt { font-size: 1.5vw; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .game .gw { font-size: 1.2vw; color: #8C97AA; margin-top: 0.1vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .game .gi { font-size: 2.4vw; margin-right: 0.9vw; }
+  .game .gt { font-size: 1.85vw; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .game .gw { font-size: 1.45vw; color: #8C97AA; margin-top: 0.1vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .game > div { min-width: 0; }
 
   /* Leave-by */
@@ -82,7 +82,7 @@
   .wx-now { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-top: 2.6vw; }
   .wx-now .icon { font-size: 5.6vw; line-height: 1; margin-right: 1.4vw; }
   .wx-now .temp { font-size: 5.4vw; font-weight: 300; line-height: 1; }
-  .wx-now .desc { font-size: 1.6vw; color: #A9B3C4; margin-left: 1.6vw; line-height: 1.35; }
+  .wx-now .desc { white-space: nowrap; font-size: 1.9vw; color: #A9B3C4; margin-left: 1.6vw; line-height: 1.35; }
   .wx-now .desc b { color: #EEF1F6; font-weight: 500; }
 
   .hourly, .daily {
@@ -91,18 +91,19 @@
     background: #161D2A; border-radius: 1.2vw; padding: 1.1vw 1vw; margin-top: 1.6vw;
   }
   .cell { -webkit-flex: 1 1 0; flex: 1 1 0; text-align: center; }
-  .cell .lbl { font-size: 1.25vw; color: #8C97AA; text-transform: uppercase; letter-spacing: 0.04em; }
-  .cell .ic { font-size: 2.4vw; line-height: 1.35; }
-  .cell .t { font-size: 1.7vw; font-weight: 500; }
+  .cell .lbl { font-size: 1.5vw; color: #8C97AA; text-transform: uppercase; letter-spacing: 0.04em; }
+  .cell .ic { font-size: 2.8vw; line-height: 1.35; }
+  .cell .t { white-space: nowrap; font-size: 2.1vw; font-weight: 500; }
   .cell .lo { color: #6E7A8E; font-weight: 400; }
-  .cell .pop { font-size: 1.1vw; color: #6FB4FF; height: 1.4vw; }
+  .cell .pop { font-size: 1.35vw; color: #6FB4FF; height: 1.7vw; }
 
-  .status { margin-top: auto; font-size: 1.05vw; color: #4F5A6D; }
-  .status.warn { color: #E0A040; }
+  .status { margin-top: auto; font-size: 1.3vw; color: #4F5A6D; visibility: hidden; }
+  .status.warn { visibility: visible; }
+  .status.warn { color: #E0A040; visibility: visible; }
 
   /* Agenda */
   .section h2 {
-    margin: 0 0 0.8vw; font-size: 1.35vw; font-weight: 700;
+    margin: 0 0 0.8vw; font-size: 1.6vw; font-weight: 700;
     text-transform: uppercase; letter-spacing: 0.12em; color: #8C97AA;
   }
   .section h2 .sub { font-weight: 500; color: #4F5A6D; letter-spacing: 0.04em; text-transform: none; margin-left: 0.6vw; }
@@ -110,8 +111,9 @@
     position: relative; min-height: 0;
     display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
   }
-  .section.today { -webkit-flex: 1 1 auto; flex: 1 1 auto; }
-  .section.tomorrow { -webkit-flex: 0 1 auto; flex: 0 1 auto; margin-top: 1.4vw; max-height: 36%; }
+  /* Today takes only the room it needs (up to ~55%); Tomorrow gets the rest */
+  .section.today { -webkit-flex: 0 1 auto; flex: 0 1 auto; max-height: 55%; }
+  .section.tomorrow { -webkit-flex: 1 1 auto; flex: 1 1 auto; margin-top: 1.4vw; }
   /* Swipe to scroll; snaps back to "now" after 2 minutes untouched */
   .scroller {
     position: relative; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0;
@@ -125,7 +127,7 @@
   }
   .fade.on { opacity: 1; }
   .fade .hint {
-    position: absolute; right: 0.4vw; bottom: 0.2vw; font-size: 1.1vw; color: #8C97AA;
+    position: absolute; right: 0.4vw; bottom: 0.2vw; font-size: 1.35vw; color: #8C97AA;
     background: #161D2A; border-radius: 1vw; padding: 0.2vw 0.8vw;
   }
   ul.events { list-style: none; margin: 0; padding: 0; }
@@ -135,20 +137,20 @@
   }
   .ev .bar { width: 0.7vw; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-flex-shrink: 0; flex-shrink: 0; }
   .ev .bar span { -webkit-flex: 1 1 0; flex: 1 1 0; }
-  .ev .time { width: 15vw; -webkit-flex-shrink: 0; flex-shrink: 0; padding: 0.9vw 0 0.9vw 1.2vw; font-size: 1.6vw; font-weight: 600; color: #C9D1DE; white-space: nowrap; }
-  .ev .time .end { display: block; font-size: 1.2vw; font-weight: 400; color: #6E7A8E; margin-top: 0.15vw; }
+  .ev .time { width: 17vw; -webkit-flex-shrink: 0; flex-shrink: 0; padding: 1vw 0 1vw 1.3vw; font-size: 2vw; font-weight: 600; color: #C9D1DE; white-space: nowrap; }
+  .ev .time .end { display: block; font-size: 1.45vw; font-weight: 400; color: #6E7A8E; margin-top: 0.15vw; }
   .ev .body { padding: 0.9vw 1.2vw 0.9vw 0.4vw; min-width: 0; -webkit-flex: 1 1 auto; flex: 1 1 auto; }
-  .ev .title { font-size: 1.85vw; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ev .meta { font-size: 1.2vw; color: #8C97AA; margin-top: 0.2vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ev .title { font-size: 2.4vw; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ev .meta { font-size: 1.55vw; color: #8C97AA; margin-top: 0.2vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ev .who { font-weight: 600; }
   .ev.past { opacity: 0.38; }
   .ev.now { background: #1E2A3D; box-shadow: inset 0 0 0 2px #3C5A85; }
   .ev.now .time { color: #FFFFFF; }
   .tomorrow .ev { margin-bottom: 0.5vw; }
   .tomorrow .ev .time, .tomorrow .ev .body { padding-top: 0.6vw; padding-bottom: 0.6vw; }
-  .tomorrow .ev .title { font-size: 1.55vw; }
-  .tomorrow .ev .time { font-size: 1.4vw; }
-  .empty { font-size: 1.6vw; color: #4F5A6D; padding: 0.6vw 0 1vw; }
+  .tomorrow .ev .title { font-size: 2vw; }
+  .tomorrow .ev .time { font-size: 1.75vw; }
+  .empty { font-size: 2vw; color: #4F5A6D; padding: 0.6vw 0 1vw; }
   .more { font-size: 1.25vw; color: #6E7A8E; padding-left: 0.4vw; }
 
   /* Countdowns + legend */
@@ -158,10 +160,10 @@
     background: #161D2A; border-radius: 0.9vw; padding: 0.8vw 1.1vw; margin-right: 0.7vw;
   }
   .cd:last-child { margin-right: 0; }
-  .cd .n { font-size: 2.6vw; font-weight: 300; line-height: 1.05; }
-  .cd .n small { font-size: 1.2vw; color: #8C97AA; font-weight: 400; margin-left: 0.3vw; }
-  .cd .what { font-size: 1.2vw; color: #A9B3C4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0.2vw; }
-  .legend { margin-top: 1vw; font-size: 1.15vw; color: #8C97AA; -webkit-flex-shrink: 0; flex-shrink: 0; }
+  .cd .n { font-size: 3vw; font-weight: 300; line-height: 1.05; }
+  .cd .n small { font-size: 1.4vw; color: #8C97AA; font-weight: 400; margin-left: 0.3vw; }
+  .cd .what { font-size: 1.5vw; color: #A9B3C4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0.2vw; }
+  .legend { display: none; margin-top: 1vw; font-size: 1.15vw; color: #8C97AA; -webkit-flex-shrink: 0; flex-shrink: 0; }
   .legend span { margin-right: 1.6vw; white-space: nowrap; }
   .legend i { display: inline-block; width: 0.9vw; height: 0.9vw; border-radius: 50%; margin-right: 0.45vw; vertical-align: -0.05vw; }
 
@@ -220,7 +222,9 @@ var SETTINGS = {
   trashEveningFrom: 15,               // show "Tonight: put out ..." from this hour the day before
   colorBy: 'calendar',                // 'calendar' (Apple calendar colors) or 'person'
   snapBackMin: 2,                     // minutes untouched before lists scroll back to "now"
-  maxCountdowns: 3
+  maxCountdowns: 2,
+  countdownDays: 45,                  // only count down to things this close
+  gamesWithinDays: 7                  // only show a team's next game if it's this close
 };
 
 var DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -338,7 +342,7 @@ function renderBanners(now) {
     if (+d === +today && now.getHours() < 12 && todayList.indexOf(nm) < 0) todayList.push(nm);
   }
   if (tonight.length) html += '<div class="banner trash"><span class="bi">&#128465;&#65039;</span><div>Tonight: put out ' +
-    esc(tonight.join(' + ')) + '<small>pickup tomorrow morning</small></div></div>';
+    esc(tonight.join(' + ')) + '</div></div>';
   if (todayList.length) html += '<div class="banner trash"><span class="bi">&#128465;&#65039;</span><div>Pickup today: ' +
     esc(todayList.join(' + ')) + '</div></div>';
   if (state.html.banners !== html) { state.html.banners = html; $('banners').innerHTML = html; }
@@ -360,6 +364,7 @@ function renderGames(now) {
     if (!e.sport) continue;
     var s = parseWhen(e.start, e.allDay), en = parseWhen(e.end, e.allDay);
     if (en <= now) continue;
+    if ((startOfDay(s) - startOfDay(now)) / 864e5 > SETTINGS.gamesWithinDays) continue;
     var team = e.calendars[0];
     if (!next[team] || s < next[team].s) { if (!next[team]) order.push(team); next[team] = { e: e, s: s, en: en }; }
   }
@@ -465,7 +470,6 @@ function eventHTML(item, day, now, pm) {
     var ltxt = mins <= 0 ? 'Leave now' : 'Leave by ' + fmtTime(lv);
     meta = '<span class="' + lcls + '">' + ltxt + '</span> &middot; ' + e.driveMin + ' min drive' + (meta ? ' &middot; ' + meta : '');
   }
-  if (e.location) meta += (meta ? ' &middot; ' : '') + esc(e.location.split('\n')[0]);
   if (!e.allDay && item.en > now) cls += ' upcoming';
   return '<li class="' + cls + '"><div class="bar">' + bar + '</div>' +
     '<div class="time">' + timeCell(item, day) + '</div>' +
@@ -474,10 +478,14 @@ function eventHTML(item, day, now, pm) {
 }
 
 function renderList(id, day, now, pm, emptyText) {
-  var items = eventsForDay(day);
+  var all = eventsForDay(day), items = [];
+  // Finished events drop off; all-day items stay for the whole day
+  for (var k = 0; k < all.length; k++) {
+    if (all[k].e.allDay || all[k].en > now) items.push(all[k]);
+  }
   var html = '';
   for (var j = 0; j < items.length; j++) html += eventHTML(items[j], day, now, pm);
-  if (!items.length) html = '<li class="empty">' + emptyText + '</li>';
+  if (!items.length) html = '<li class="empty">' + (all.length ? 'All done for today' : emptyText) + '</li>';
   if (state.html[id] !== html) {        // only touch the list when it changed, so scrolling isn't disturbed
     state.html[id] = html;
     $(id).innerHTML = html;
@@ -524,6 +532,7 @@ function renderCountdowns(now, pm) {
     if (seen[key]) continue;
     seen[key] = 1;
     var days = Math.round((startOfDay(s) - today) / 864e5);
+    if (days > SETTINGS.countdownDays) continue;
     var num, unit;
     if (days === 1) { num = '1'; unit = 'day'; }
     else { num = '' + days; unit = 'days'; }
@@ -602,8 +611,7 @@ function renderWeather(now) {
   var hi = Math.round(dl.temperature_2m_max[0]), lo = Math.round(dl.temperature_2m_min[0]);
   $('wxNow').innerHTML = '<div class="icon">' + wxIcon(c.weather_code, c.is_day) + '</div>' +
     '<div class="temp">' + Math.round(c.temperature_2m) + '&deg;</div>' +
-    '<div class="desc"><b>' + wxText(c.weather_code) + '</b><br>Feels ' + Math.round(c.apparent_temperature) +
-    '&deg; &middot; H ' + hi + '&deg; L ' + lo + '&deg;</div>';
+    '<div class="desc"><b>' + wxText(c.weather_code) + '</b><br>H ' + hi + '&deg; &middot; L ' + lo + '&deg;</div>';
 
   // Next 6 hours, starting with the coming hour
   var start = hr.time.indexOf(hourKey(new Date(now.getTime() + 3600e3)));
@@ -626,7 +634,7 @@ function renderWeather(now) {
     var name = j === 0 ? 'Today' : DAYS[day.getDay()].substr(0, 3);
     var p = dl.precipitation_probability_max[j];
     d += '<div class="cell"><div class="lbl">' + name + '</div><div class="ic">' + wxIcon(dl.weather_code[j], 1) +
-      '</div><div class="t">' + Math.round(dl.temperature_2m_max[j]) + '&deg; <span class="lo">' + Math.round(dl.temperature_2m_min[j]) +
+      '</div><div class="t" style="font-size:1.6vw">' + Math.round(dl.temperature_2m_max[j]) + '&deg; <span class="lo">' + Math.round(dl.temperature_2m_min[j]) +
       '&deg;</span></div><div class="pop">' + (p >= 20 ? p + '%' : '') + '</div></div>';
   }
   $('daily').innerHTML = d;
