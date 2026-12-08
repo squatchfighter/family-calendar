@@ -111,8 +111,9 @@ async function loadIcs(url) {
 
 let all = [];
 const calColors = {};
-for (const cal of cfg.calendars) {
-  if (!cal.url || cal.url.startsWith('PASTE_')) { errors.push({ calendar: cal.name, error: 'No URL set' }); continue; }
+// Calendars without a link yet are simply left out until one is added
+const activeCals = cfg.calendars.filter(c => c.url && !c.url.startsWith('PASTE_'));
+for (const cal of activeCals) {
   try {
     const ics = await loadIcs(cal.url);
     if (!ics.includes('BEGIN:VCALENDAR')) throw new Error('Not a calendar feed');
@@ -129,8 +130,8 @@ for (const cal of cfg.calendars) {
     }
   }
 }
-const usable = cfg.calendars.filter(c => c.url && !c.url.startsWith('PASTE_')).length;
-if (usable > 0 && errors.filter(e => e.error !== 'No URL set').length === usable) {
+const usable = activeCals.length;
+if (usable > 0 && errors.length === usable) {
   console.error('Every calendar failed; not publishing an empty display.');
   process.exit(1);
 }
@@ -336,7 +337,7 @@ try {
 const FALLBACK = ['#1BADF8', '#63DA38', '#FF9500', '#CC73E1', '#FF2968', '#A2845E', '#FFCC00', '#5856D6'];
 const prevCals = {};
 for (const c of (previous && previous.calendars) || []) prevCals[c.name] = c.color;
-const calendarsOut = cfg.calendars
+const calendarsOut = activeCals
   .filter(c => !c.trash)
   .map(c => ({ name: c.name, color: calColors[c.name] || c.color || prevCals[c.name] || null }));
 for (const c of calendarsOut) {

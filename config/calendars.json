@@ -67,18 +67,18 @@
     {
       "name": "Mike - Work Travel",
       "person": "mike",
-      "url": "PASTE_ICS_URL_HERE",
+      "url": "webcal://p116-caldav.icloud.com/published/2/MTgxMTcyODgyMTgxMTcyOKcrfkrW34NhzEG2Bb-nrnX7T_aR4ro1xSyN-_wEX6cT",
       "trip": true
     },
     {
       "name": "Mike - Appointments",
       "person": "mike",
-      "url": "PASTE_ICS_URL_HERE"
+      "url": "webcal://p116-caldav.icloud.com/published/2/MTgxMTcyODgyMTgxMTcyOKcrfkrW34NhzEG2Bb-nrnWRoMtm3QLAPxt4HeBQ0ny5RVyQ9uZaNeCdzf-kYbsKQt4gAygrgdr77gj0P7_BUeI"
     },
     {
       "name": "Our Calendar",
       "person": "family",
-      "url": "PASTE_ICS_URL_HERE"
+      "url": "webcal://p43-caldav.icloud.com/published/2/MTgxMTcyODgyMTgxMTcyOKcrfkrW34NhzEG2Bb-nrnUUn3q_6oILFSL5LZ1PHoLjCMbYIdXcieb5kSM8XNvmJkDm6dIsD5VjIXCCfC1y-6Y"
     },
     {
       "name": "Family",
@@ -88,12 +88,12 @@
     {
       "name": "Kids'",
       "person": "family",
-      "url": "PASTE_ICS_URL_HERE"
+      "url": "webcal://p116-caldav.icloud.com/published/2/MTgxMTcyODgyMTgxMTcyOKcrfkrW34NhzEG2Bb-nrnXBWfRbyfsax78RGPsDbv-KT4xv1zO56snx3wBkUqOMxFn0_YHyCWXkB8zDWBAQ7vM"
     },
     {
       "name": "Vacation",
       "person": "family",
-      "url": "PASTE_ICS_URL_HERE",
+      "url": "webcal://p43-caldav.icloud.com/published/2/MTgxMTcyODgyMTgxMTcyOKcrfkrW34NhzEG2Bb-nrnUYPG4JJNPyp_uhwsVR4tLj",
       "trip": true
     },
     {
