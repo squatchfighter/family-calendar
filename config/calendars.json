@@ -2,9 +2,9 @@
   "siteUrl": "https://squatchfighter.github.io/family-calendar/",
   "daysAhead": 90,
   "home": {
-    "lat": 49.5158,
-    "lon": 7.5844,
-    "note": "Kollweiler village center. Put your house's exact coordinates here for accurate drive times."
+    "lat": 49.5132524,
+    "lon": 7.5815518,
+    "note": "Gartenstrasse 33, 66879 Kollweiler"
   },
   "people": [
     {
@@ -88,7 +88,7 @@
     },
     {
       "name": "Trash",
-      "url": "PASTE_TRASH_ICS_URL_OR_config/trash.ics",
+      "url": "config/trash.ics",
       "trash": true
     }
   ],

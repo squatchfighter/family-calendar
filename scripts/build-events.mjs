@@ -93,7 +93,11 @@ function readEvents(ics, cal) {
       people: detectPeople(item.summary, cal.person),
       trip: !!cal.trip
     };
-    if (cal.trash) ev.trash = true;
+    // Trash feed: all-day items are pickups; timed ones (hazardous-waste truck) are normal events
+    if (cal.trash) {
+      ev.title = ev.title.replace(/\s*\n\s*/g, ' \u00b7 ');
+      if (allDay) ev.trash = true; else ev.people = ['family'];
+    }
     const geo = eventGeo(item.component);
     if (geo) ev.geo = geo;
     out.push(ev);
@@ -249,9 +253,13 @@ for (const ev of merged) ev.boarding = boardingRe.test(ev.title);
 // ---------- drive times for "leave by" ----------
 // Geocoding: OpenStreetMap Nominatim (max 1 request/second, results cached).
 // Routing: OSRM public server. Both cached between runs inside events.json.
+const prevCache = (previous && previous.travelCache) || {};
+const homeKey = home.lat.toFixed(4) + ',' + home.lon.toFixed(4);
 const cache = {
-  places: { ...((previous && previous.travelCache && previous.travelCache.places) || {}) },
-  routes: { ...((previous && previous.travelCache && previous.travelCache.routes) || {}) }
+  home: homeKey,
+  places: { ...(prevCache.places || {}) },
+  // drive times are from home, so start over if home moved
+  routes: prevCache.home === homeKey ? { ...(prevCache.routes || {}) } : {}
 };
 const lb = cfg.leaveBy || {};
 const skipLoc = new RegExp((lb.skipWords || ['zoom', 'teams', 'webex', 'online', 'virtual', 'phone', 'call', 'facetime', 'http', 'home']).map(reEsc).join('|'), 'i');

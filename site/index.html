@@ -306,7 +306,7 @@ function trashName(t) {
   if (/papier|paper/i.test(t)) return 'Paper';
   if (/bio|kompost|organic/i.test(t)) return 'Compost';
   if (/sperr|bulk/i.test(t)) return 'Bulk trash';
-  if (/rest|haus|trash/i.test(t)) return 'Trash';
+  if (/rest|residual|haus|trash/i.test(t)) return 'Trash';
   return t;
 }
 function renderBanners(now) {
