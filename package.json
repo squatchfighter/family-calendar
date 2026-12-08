@@ -1,0 +1,12 @@
+{
+  "name": "family-calendar",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "TZ=Europe/Berlin node scripts/build-events.mjs"
+  },
+  "dependencies": {
+    "ical-expander": "^3.2.0"
+  },
+  "private": true,
+  "type": "module"
+}

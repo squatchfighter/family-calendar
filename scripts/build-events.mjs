@@ -1,0 +1,360 @@
+// Builds site/events.json for the wall display:
+//   - every calendar feed in config/calendars.json (repeating events expanded)
+//   - trash pickup days, DoDEA no-school days, Notre Dame + FCK games
+//   - German weather service (DWD) warnings for home
+//   - drive times from home for "leave by"
+// Run with TZ=Europe/Berlin so "floating" (no time zone) events land correctly.
+
+import fs from 'node:fs/promises';
+import IcalExpander from 'ical-expander';
+
+const CONFIG_PATH = process.env.CONFIG_PATH || 'config/calendars.json';
+const SCHOOL_PATH = process.env.SCHOOL_PATH || 'config/school.json';
+const OUT_PATH = process.env.OUT_PATH || 'site/events.json';
+const UA = { 'User-Agent': 'family-wall-calendar (github.com)' };
+
+const cfg = JSON.parse(await fs.readFile(CONFIG_PATH, 'utf8'));
+const now = new Date();
+const rangeStart = new Date(now.getTime() - 2 * 864e5);
+const rangeEnd = new Date(now.getTime() + (cfg.daysAhead || 90) * 864e5);
+const people = cfg.people;
+const home = cfg.home || { lat: 49.5158, lon: 7.5844 };
+
+const pad = n => String(n).padStart(2, '0');
+const normTitle = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const errors = [];
+
+async function getText(url) {
+  const r = await fetch(url, { headers: UA });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.text();
+}
+async function getJSON(url) { return JSON.parse(await getText(url)); }
+
+async function fetchPrevious() {
+  if (!cfg.siteUrl) return null;
+  try { return await getJSON(cfg.siteUrl.replace(/\/?$/, '/') + 'events.json?ts=' + Date.now()); }
+  catch { return null; }
+}
+const previous = await fetchPrevious();
+
+// ---------- people ----------
+function detectPeople(title, defaultPerson) {
+  const t = ' ' + (title || '').toLowerCase() + ' ';
+  const found = [];
+  for (const p of people) {
+    for (const kw of p.keywords || []) {
+      if (new RegExp('(^|[^a-z])' + reEsc(kw) + '([^a-z]|$)').test(t)) { found.push(p.id); break; }
+    }
+  }
+  return found.length ? found : [defaultPerson || 'family'];
+}
+
+// ---------- calendar feeds ----------
+function icalTimeOut(t) {
+  if (t.isDate) return `${t.year}-${pad(t.month)}-${pad(t.day)}`;
+  return t.toJSDate().toISOString();
+}
+function feedColor(ics) {
+  const m = /X-APPLE-CALENDAR-COLOR:\s*(#[0-9a-fA-F]{6})/.exec(ics);
+  return m ? m[1].toUpperCase() : null;
+}
+// Map coordinates Apple attaches to events picked from Maps
+function eventGeo(comp) {
+  const sl = comp.getFirstProperty('x-apple-structured-location');
+  if (sl) {
+    const m = /geo:\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)/.exec(String(sl.getFirstValue()));
+    if (m) return { lat: +m[1], lon: +m[2] };
+  }
+  const g = comp.getFirstPropertyValue('geo');
+  if (Array.isArray(g) && g.length === 2) return { lat: +g[0], lon: +g[1] };
+  return null;
+}
+
+function readEvents(ics, cal) {
+  const expander = new IcalExpander({ ics, maxIterations: 2000 });
+  const { events, occurrences } = expander.between(rangeStart, rangeEnd);
+  const out = [];
+  const push = (item, startDate, endDate) => {
+    const status = (item.component.getFirstPropertyValue('status') || '').toUpperCase();
+    if (status === 'CANCELLED') return;
+    const allDay = !!startDate.isDate;
+    let end = endDate;
+    if (!end) { end = startDate.clone(); if (allDay) end.day += 1; }
+    const ev = {
+      title: item.summary || '(No title)',
+      location: item.location || '',
+      allDay,
+      start: icalTimeOut(startDate),
+      end: icalTimeOut(end),
+      calendars: [cal.name],
+      people: detectPeople(item.summary, cal.person),
+      trip: !!cal.trip
+    };
+    if (cal.trash) ev.trash = true;
+    const geo = eventGeo(item.component);
+    if (geo) ev.geo = geo;
+    out.push(ev);
+  };
+  for (const e of events) push(e, e.startDate, e.endDate);
+  for (const o of occurrences) push(o.item, o.startDate, o.endDate);
+  return out;
+}
+
+async function loadIcs(url) {
+  if (/^(https?|webcals?):/i.test(url)) return getText(url.replace(/^webcals?:\/\//i, 'https://'));
+  // anything else is a file in the repo, e.g. "config/trash.ics"
+  return fs.readFile(url.startsWith('file:') ? new URL(url) : url, 'utf8');
+}
+
+let all = [];
+const calColors = {};
+for (const cal of cfg.calendars) {
+  if (!cal.url || cal.url.startsWith('PASTE_')) { errors.push({ calendar: cal.name, error: 'No URL set' }); continue; }
+  try {
+    const ics = await loadIcs(cal.url);
+    if (!ics.includes('BEGIN:VCALENDAR')) throw new Error('Not a calendar feed');
+    calColors[cal.name] = cal.color || feedColor(ics);
+    const evs = readEvents(ics, cal);
+    all = all.concat(evs);
+    console.log(`OK   ${cal.name}: ${evs.length} events`);
+  } catch (err) {
+    console.log(`FAIL ${cal.name}: ${err.message}`);
+    errors.push({ calendar: cal.name, error: err.message });
+    if (previous && Array.isArray(previous.events)) {
+      const kept = previous.events.filter(e => e.calendars.includes(cal.name));
+      all = all.concat(kept.map(e => ({ ...e, calendars: [cal.name], stale: true })));
+    }
+  }
+}
+const usable = cfg.calendars.filter(c => c.url && !c.url.startsWith('PASTE_')).length;
+if (usable > 0 && errors.filter(e => e.error !== 'No URL set').length === usable) {
+  console.error('Every calendar failed; not publishing an empty display.');
+  process.exit(1);
+}
+
+// ---------- DoDEA no-school days ----------
+const extraCalendars = [];
+try {
+  const school = JSON.parse(await fs.readFile(SCHOOL_PATH, 'utf8'));
+  let n = 0;
+  for (const d of school.days) {
+    const endDay = new Date(d.until || d.date);
+    endDay.setDate(endDay.getDate() + 1);
+    const end = `${endDay.getFullYear()}-${pad(endDay.getMonth() + 1)}-${pad(endDay.getDate())}`;
+    if (new Date(end) < rangeStart || new Date(d.date) > rangeEnd) continue;
+    all.push({
+      title: d.title, location: '', allDay: true, start: d.date, end,
+      calendars: [school.calendarName], people: ['family'], trip: false,
+      school: true, countdown: !!d.countdown
+    });
+    n++;
+  }
+  extraCalendars.push({ name: school.calendarName, color: school.color });
+  console.log(`OK   School days: ${n}`);
+} catch (err) {
+  console.log('SKIP School days: ' + err.message);
+}
+
+// ---------- sports (ESPN public schedule data) ----------
+for (const team of cfg.sports || []) {
+  let n = 0;
+  try {
+    const seen = new Set();
+    let okCount = 0;
+    for (const url of team.schedules) {
+      let d;
+      try { d = await getJSON(url); okCount++; } catch { continue; }   // e.g. no cup games scheduled
+      for (const e of d.events || []) {
+        if (seen.has(e.id)) continue;
+        seen.add(e.id);
+        const c = e.competitions[0];
+        const start = new Date(e.date);
+        if (start < rangeStart || start > rangeEnd) continue;
+        const state = c.status && c.status.type && c.status.type.state;   // pre / in / post
+        const us = c.competitors.find(x => String(x.team.id) === String(team.espnId));
+        const them = c.competitors.find(x => x !== us);
+        const oppName = them ? (them.team.shortDisplayName || them.team.displayName).trim() : 'TBD';
+        const vs = us && us.homeAway === 'home' ? ' vs ' : ' at ';
+        let title = team.short + vs + oppName;
+        if (state === 'post' && us && them && us.score != null) {
+          title += ` (${us.score.displayValue ?? us.score}–${them.score.displayValue ?? them.score})`;
+        }
+        const tv = (c.broadcasts || []).map(b => b.media && b.media.shortName).filter(Boolean).slice(0, 2);
+        const timeKnown = c.timeValid !== false && !c.status?.type?.detail?.includes('TBD');
+        const ev = {
+          title, allDay: !timeKnown,
+          location: [c.venue && c.venue.fullName, tv.join('/')].filter(Boolean).join(' · '),
+          calendars: [team.name], people: ['family'], trip: false,
+          sport: team.icon || '🏟'
+        };
+        if (timeKnown) {
+          ev.start = start.toISOString();
+          ev.end = new Date(start.getTime() + (team.durationHours || 2) * 3600e3).toISOString();
+        } else {
+          const ds = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`;
+          const de = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1);
+          ev.start = ds; ev.end = `${de.getFullYear()}-${pad(de.getMonth() + 1)}-${pad(de.getDate())}`;
+          ev.title += ' (time TBA)';
+        }
+        all.push(ev); n++;
+      }
+    }
+    if (!okCount) throw new Error('schedule unavailable');
+    extraCalendars.push({ name: team.name, color: team.color });
+    console.log(`OK   ${team.name}: ${n} games`);
+  } catch (err) {
+    console.log(`FAIL ${team.name}: ${err.message}`);
+    errors.push({ calendar: team.name, error: err.message });
+    extraCalendars.push({ name: team.name, color: team.color });
+    if (previous && Array.isArray(previous.events)) {
+      all = all.concat(previous.events.filter(e => e.calendars.includes(team.name)));
+    }
+  }
+}
+
+// ---------- merge duplicates across calendars ----------
+all.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+const merged = [];
+const byStart = new Map();
+for (const ev of all) {
+  const key = ev.start + '|' + ev.allDay;
+  const bucket = byStart.get(key) || [];
+  const nt = normTitle(ev.title);
+  const dup = bucket.find(m => {
+    const mt = normTitle(m.title);
+    return mt === nt || (nt.length >= 4 && mt.includes(nt)) || (mt.length >= 4 && nt.includes(mt));
+  });
+  if (dup) {
+    for (const c of ev.calendars) if (!dup.calendars.includes(c)) dup.calendars.push(c);
+    for (const p of ev.people) if (!dup.people.includes(p)) dup.people.push(p);
+    dup.trip = dup.trip || ev.trip;
+    if (!dup.location && ev.location) dup.location = ev.location;
+    if (!dup.geo && ev.geo) dup.geo = ev.geo;
+    if (ev.title.length > dup.title.length) dup.title = ev.title;
+  } else {
+    const copy = { ...ev, calendars: [...ev.calendars], people: [...ev.people] };
+    bucket.push(copy); byStart.set(key, bucket); merged.push(copy);
+  }
+}
+for (const ev of merged) {
+  if (ev.people.length > 1) ev.people = ev.people.filter(p => p !== 'family');
+}
+const boardingRe = new RegExp((cfg.boardingKeywords || []).map(reEsc).join('|') || '$^', 'i');
+for (const ev of merged) ev.boarding = boardingRe.test(ev.title);
+
+// ---------- drive times for "leave by" ----------
+// Geocoding: OpenStreetMap Nominatim (max 1 request/second, results cached).
+// Routing: OSRM public server. Both cached between runs inside events.json.
+const cache = {
+  places: { ...((previous && previous.travelCache && previous.travelCache.places) || {}) },
+  routes: { ...((previous && previous.travelCache && previous.travelCache.routes) || {}) }
+};
+const lb = cfg.leaveBy || {};
+const skipLoc = new RegExp((lb.skipWords || ['zoom', 'teams', 'webex', 'online', 'virtual', 'phone', 'call', 'facetime', 'http', 'home']).map(reEsc).join('|'), 'i');
+let geocodes = 0, routesLooked = 0;
+
+async function geocode(loc) {
+  const key = loc.toLowerCase().trim();
+  if (key in cache.places) return cache.places[key];
+  if (geocodes >= (lb.maxNewLookups || 15)) return undefined;   // try again next run
+  geocodes++;
+  await sleep(1100);
+  const box = [home.lon - 1.2, home.lat + 0.8, home.lon + 1.2, home.lat - 0.8].join(',');
+  // Try the full text, then just the first line (often a place name)
+  const tries = [...new Set([loc.replace(/\n/g, ', '), loc.split('\n')[0]])];
+  let hit = null;
+  for (let i = 0; i < tries.length && !hit; i++) {
+    if (i > 0) await sleep(1100);
+    try {
+      const r = await getJSON('https://nominatim.openstreetmap.org/search?format=json&limit=1&bounded=1&viewbox=' + box + '&q=' + encodeURIComponent(tries[i]));
+      if (r[0]) hit = { lat: +r[0].lat, lon: +r[0].lon };
+    } catch { return undefined; }
+  }
+  cache.places[key] = hit;   // null = couldn't place it; don't keep asking
+  return hit;
+}
+
+async function driveMinutes(to) {
+  const key = to.lat.toFixed(4) + ',' + to.lon.toFixed(4);
+  if (key in cache.routes) return cache.routes[key];
+  if (routesLooked >= 40) return undefined;
+  routesLooked++;
+  try {
+    const r = await getJSON(`https://router.project-osrm.org/route/v1/driving/${home.lon},${home.lat};${to.lon},${to.lat}?overview=false`);
+    const min = r.routes && r.routes[0] ? Math.round(r.routes[0].duration / 60) : null;
+    cache.routes[key] = min;
+    return min;
+  } catch { return undefined; }
+}
+
+const lookAhead = new Date(now.getTime() + 2 * 864e5);
+for (const ev of merged) {
+  if (ev.allDay || ev.trash || ev.school || ev.sport) continue;
+  const s = new Date(ev.start);
+  if (s < new Date(now.getTime() - 3600e3) || s > lookAhead) continue;
+  if (!ev.geo && (!ev.location || skipLoc.test(ev.location))) continue;
+  const where = ev.geo || await geocode(ev.location);
+  if (!where) continue;
+  let min = await driveMinutes(where);
+  if (min == null) continue;
+  min = Math.round(min * (lb.trafficFactor || 1.15));
+  if (min < (lb.minMinutes || 5) || min > (lb.maxMinutes || 180)) continue;
+  ev.driveMin = min;
+  ev.leaveBy = new Date(s.getTime() - (min + (lb.bufferMinutes || 5)) * 60000).toISOString();
+}
+// keep the cache from growing forever
+for (const t of ['places', 'routes']) {
+  const keys = Object.keys(cache[t]);
+  if (keys.length > 400) for (const k of keys.slice(0, keys.length - 400)) delete cache[t][k];
+}
+
+// ---------- DWD weather warnings (Bright Sky) ----------
+let alerts = [];
+try {
+  const r = await getJSON(`https://api.brightsky.dev/alerts?lat=${home.lat}&lon=${home.lon}`);
+  const rank = { minor: 1, moderate: 2, severe: 3, extreme: 4 };
+  const min = rank[cfg.alertMinSeverity || 'moderate'];
+  alerts = (r.alerts || [])
+    .filter(a => a.status !== 'test' && (rank[a.severity] || 0) >= min)
+    .filter(a => !a.expires || new Date(a.expires) > now)
+    .map(a => ({
+      event: a.event_en || a.event_de || 'Weather warning',
+      watch: /vorabinformation|watch/i.test((a.headline_en || '') + (a.event_de || '')),
+      severity: a.severity, onset: a.onset, expires: a.expires,
+      headline: a.headline_en || a.headline_de
+    }));
+  console.log(`OK   Weather warnings: ${alerts.length}`);
+} catch (err) {
+  console.log('FAIL Weather warnings: ' + err.message);
+  alerts = (previous && previous.alerts) || [];
+}
+
+// ---------- calendar colors ----------
+const FALLBACK = ['#1BADF8', '#63DA38', '#FF9500', '#CC73E1', '#FF2968', '#A2845E', '#FFCC00', '#5856D6'];
+const prevCals = {};
+for (const c of (previous && previous.calendars) || []) prevCals[c.name] = c.color;
+const calendarsOut = cfg.calendars
+  .filter(c => !c.trash)
+  .map(c => ({ name: c.name, color: calColors[c.name] || c.color || prevCals[c.name] || null }));
+for (const c of calendarsOut) {
+  if (c.color) continue;
+  const used = calendarsOut.map(x => x.color);
+  c.color = FALLBACK.find(f => !used.includes(f)) || '#8A96A8';
+}
+
+const output = {
+  generated: now.toISOString(),
+  calendars: calendarsOut.concat(extraCalendars),
+  people: people.map(({ id, name, color }) => ({ id, name, color })),
+  alerts,
+  errors,
+  events: merged,
+  travelCache: cache
+};
+await fs.mkdir(OUT_PATH.replace(/\/[^/]+$/, ''), { recursive: true });
+await fs.writeFile(OUT_PATH, JSON.stringify(output));
+console.log(`Wrote ${merged.length} events (${all.length - merged.length} duplicates merged), ` +
+  `${merged.filter(e => e.leaveBy).length} with leave-by times, to ${OUT_PATH}`);

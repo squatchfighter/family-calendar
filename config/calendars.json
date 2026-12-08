@@ -1,0 +1,162 @@
+{
+  "siteUrl": "https://squatchfighter.github.io/family-calendar/",
+  "daysAhead": 90,
+  "home": {
+    "lat": 49.5158,
+    "lon": 7.5844,
+    "note": "Kollweiler village center. Put your house's exact coordinates here for accurate drive times."
+  },
+  "people": [
+    {
+      "id": "mike",
+      "name": "Mike",
+      "color": "#4A90E2",
+      "keywords": [
+        "mike",
+        "michael",
+        "dad"
+      ]
+    },
+    {
+      "id": "nicole",
+      "name": "Nicole",
+      "color": "#E2557A",
+      "keywords": [
+        "nicole",
+        "mom"
+      ]
+    },
+    {
+      "id": "jake",
+      "name": "Jake",
+      "color": "#3FB37F",
+      "keywords": [
+        "jake",
+        "jakob"
+      ]
+    },
+    {
+      "id": "liv",
+      "name": "Liv",
+      "color": "#F2A93B",
+      "keywords": [
+        "liv"
+      ]
+    },
+    {
+      "id": "mya",
+      "name": "Mya",
+      "color": "#9B6DD6",
+      "keywords": [
+        "mya"
+      ]
+    },
+    {
+      "id": "family",
+      "name": "Family",
+      "color": "#8A96A8",
+      "keywords": []
+    }
+  ],
+  "calendars": [
+    {
+      "name": "Mike's Calendar",
+      "person": "mike",
+      "url": "PASTE_ICS_URL_HERE"
+    },
+    {
+      "name": "Mike - Work Travel",
+      "person": "mike",
+      "url": "PASTE_ICS_URL_HERE",
+      "trip": true
+    },
+    {
+      "name": "Mike - Appointments",
+      "person": "mike",
+      "url": "PASTE_ICS_URL_HERE"
+    },
+    {
+      "name": "Our Calendar",
+      "person": "family",
+      "url": "PASTE_ICS_URL_HERE"
+    },
+    {
+      "name": "Family",
+      "person": "family",
+      "url": "PASTE_ICS_URL_HERE"
+    },
+    {
+      "name": "Kids'",
+      "person": "family",
+      "url": "PASTE_ICS_URL_HERE"
+    },
+    {
+      "name": "Vacation",
+      "person": "family",
+      "url": "PASTE_ICS_URL_HERE",
+      "trip": true
+    },
+    {
+      "name": "Loraley Travel Plans",
+      "person": "family",
+      "url": "PASTE_ICS_URL_HERE",
+      "trip": true
+    },
+    {
+      "name": "Trash",
+      "url": "PASTE_TRASH_ICS_URL_OR_config/trash.ics",
+      "trash": true
+    }
+  ],
+  "boardingKeywords": [
+    "boarding",
+    "kennel",
+    "pet holiday",
+    "farm kennel"
+  ],
+  "leaveBy": {
+    "bufferMinutes": 5,
+    "trafficFactor": 1.15,
+    "minMinutes": 5,
+    "maxMinutes": 180
+  },
+  "alertMinSeverity": "moderate",
+  "sports": [
+    {
+      "name": "Notre Dame",
+      "short": "Notre Dame",
+      "icon": "🏈",
+      "color": "#C99700",
+      "espnId": "87",
+      "durationHours": 3.5,
+      "schedules": [
+        "https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams/87/schedule?seasontype=2",
+        "https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams/87/schedule?seasontype=3"
+      ]
+    },
+    {
+      "name": "1. FC Kaiserslautern",
+      "short": "FCK",
+      "icon": "⚽",
+      "color": "#D7263D",
+      "espnId": "130",
+      "durationHours": 2,
+      "schedules": [
+        "https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/130/schedule",
+        "https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/130/schedule?fixture=true"
+      ]
+    },
+    {
+      "name": "USWNT",
+      "short": "USWNT",
+      "icon": "🇺🇸",
+      "color": "#4F7DF3",
+      "espnId": "2765",
+      "durationHours": 2,
+      "schedules": [
+        "https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/2765/schedule",
+        "https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/2765/schedule?fixture=true"
+      ]
+    }
+  ]
+}

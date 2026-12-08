@@ -1,0 +1,44 @@
+{
+  "calendarName": "School",
+  "color": "#5AC8FA",
+  "source": "DoDEA Europe SY 2026-27 standard regional calendar (Ramstein schools). SHAPE/AFNorth/Garmisch differ.",
+  "days": [
+    {
+      "date": "2026-12-18",
+      "title": "No school - teacher workday"
+    },
+    {
+      "date": "2026-12-21",
+      "until": "2027-01-01",
+      "title": "Winter break",
+      "countdown": true
+    },
+    {
+      "date": "2027-01-18",
+      "title": "No school - MLK Day"
+    },
+    {
+      "date": "2027-02-15",
+      "title": "No school - Presidents' Day"
+    },
+    {
+      "date": "2027-03-26",
+      "title": "No school - teacher workday"
+    },
+    {
+      "date": "2027-03-29",
+      "until": "2027-04-02",
+      "title": "Spring break",
+      "countdown": true
+    },
+    {
+      "date": "2027-05-31",
+      "title": "No school - Memorial Day"
+    },
+    {
+      "date": "2027-06-02",
+      "title": "Last day of school",
+      "countdown": true
+    }
+  ]
+}

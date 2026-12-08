@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Family">
+<title>Family Calendar</title>
+<style>
+  /* Written for old iOS Safari: no CSS variables, no grid, flexbox only. */
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+  body {
+    background: #0E131D; color: #EEF1F6;
+    font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: rgba(0,0,0,0);
+  }
+  #app {
+    display: -webkit-flex; display: flex;
+    height: 100%; box-sizing: border-box;
+    padding: 2.2vw 2.4vw;
+  }
+  .left {
+    -webkit-flex: 0 0 41%; flex: 0 0 41%;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+    padding-right: 2.4vw;
+    border-right: 1px solid #222B3A;
+    box-sizing: border-box;
+  }
+  .right {
+    -webkit-flex: 1 1 auto; flex: 1 1 auto;
+    display: -webkit-flex; display: flex;
+    -webkit-flex-direction: column; flex-direction: column;
+    padding-left: 2.4vw; min-width: 0;
+  }
+
+  /* Clock + date */
+  .clock { font-size: 12.5vw; font-weight: 200; line-height: 0.95; letter-spacing: -0.03em; white-space: nowrap; }
+  .clock .ampm { font-size: 3.2vw; font-weight: 400; letter-spacing: 0; color: #8C97AA; margin-left: 0.6vw; }
+  .date { font-size: 2.9vw; font-weight: 500; margin-top: 0.8vw; }
+  .date .year { color: #6E7A8E; font-weight: 400; }
+
+  .second-clock { font-size: 1.55vw; color: #8C97AA; margin-top: 0.5vw; }
+  .second-clock b { color: #C9D1DE; font-weight: 600; }
+
+  /* Banners: weather warnings + trash night */
+  .banners { -webkit-flex-shrink: 0; flex-shrink: 0; }
+  .banner {
+    display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+    border-radius: 0.9vw; padding: 0.55vw 1.1vw; margin-bottom: 0.6vw; font-size: 1.5vw; font-weight: 600;
+    white-space: nowrap; overflow: hidden;
+  }
+  .banner .bi { font-size: 1.7vw; margin-right: 0.8vw; }
+  .banner small { font-size: 1.25vw; font-weight: 400; opacity: 0.85; margin-left: 0.8vw; }
+  .banner.moderate { background: #3A2E10; color: #FFD479; }
+  .banner.severe { background: #46200F; color: #FFB08A; }
+  .banner.extreme { background: #4A1020; color: #FF9DB0; }
+  .banner.trash { background: #13301F; color: #8FE3B0; }
+
+  /* Next games */
+  .games { margin-top: 1.6vw; }
+  .game {
+    display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+    background: #161D2A; border-radius: 0.9vw; padding: 0.7vw 1vw; margin-bottom: 0.6vw;
+    border-left: 0.5vw solid #8A96A8;
+  }
+  .game .gi { font-size: 2vw; margin-right: 0.9vw; }
+  .game .gt { font-size: 1.5vw; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .game .gw { font-size: 1.2vw; color: #8C97AA; margin-top: 0.1vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .game > div { min-width: 0; }
+
+  /* Leave-by */
+  .ev .leave { color: #9FD0FF; font-weight: 600; }
+  .ev .leave.soon { color: #FFC15E; }
+  .ev .leave.now { color: #FF7A6B; }
+
+  /* Weather */
+  .wx-now { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-top: 2.6vw; }
+  .wx-now .icon { font-size: 5.6vw; line-height: 1; margin-right: 1.4vw; }
+  .wx-now .temp { font-size: 5.4vw; font-weight: 300; line-height: 1; }
+  .wx-now .desc { font-size: 1.6vw; color: #A9B3C4; margin-left: 1.6vw; line-height: 1.35; }
+  .wx-now .desc b { color: #EEF1F6; font-weight: 500; }
+
+  .hourly, .daily {
+    display: -webkit-flex; display: flex;
+    -webkit-justify-content: space-between; justify-content: space-between;
+    background: #161D2A; border-radius: 1.2vw; padding: 1.1vw 1vw; margin-top: 1.6vw;
+  }
+  .cell { -webkit-flex: 1 1 0; flex: 1 1 0; text-align: center; }
+  .cell .lbl { font-size: 1.25vw; color: #8C97AA; text-transform: uppercase; letter-spacing: 0.04em; }
+  .cell .ic { font-size: 2.4vw; line-height: 1.35; }
+  .cell .t { font-size: 1.7vw; font-weight: 500; }
+  .cell .lo { color: #6E7A8E; font-weight: 400; }
+  .cell .pop { font-size: 1.1vw; color: #6FB4FF; height: 1.4vw; }
+
+  .status { margin-top: auto; font-size: 1.05vw; color: #4F5A6D; }
+  .status.warn { color: #E0A040; }
+
+  /* Agenda */
+  .section h2 {
+    margin: 0 0 0.8vw; font-size: 1.35vw; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.12em; color: #8C97AA;
+  }
+  .section h2 .sub { font-weight: 500; color: #4F5A6D; letter-spacing: 0.04em; text-transform: none; margin-left: 0.6vw; }
+  .section {
+    position: relative; min-height: 0;
+    display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
+  }
+  .section.today { -webkit-flex: 1 1 auto; flex: 1 1 auto; }
+  .section.tomorrow { -webkit-flex: 0 1 auto; flex: 0 1 auto; margin-top: 1.4vw; max-height: 36%; }
+  /* Swipe to scroll; snaps back to "now" after 2 minutes untouched */
+  .scroller {
+    position: relative; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+  }
+  .fade {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 3.2vw; pointer-events: none;
+    background: -webkit-linear-gradient(top, rgba(14,19,29,0), rgba(14,19,29,1));
+    background: linear-gradient(to bottom, rgba(14,19,29,0), rgba(14,19,29,1));
+    opacity: 0; -webkit-transition: opacity 0.3s; transition: opacity 0.3s;
+  }
+  .fade.on { opacity: 1; }
+  .fade .hint {
+    position: absolute; right: 0.4vw; bottom: 0.2vw; font-size: 1.1vw; color: #8C97AA;
+    background: #161D2A; border-radius: 1vw; padding: 0.2vw 0.8vw;
+  }
+  ul.events { list-style: none; margin: 0; padding: 0; }
+  .ev {
+    display: -webkit-flex; display: flex;
+    background: #161D2A; border-radius: 0.9vw; margin-bottom: 0.7vw; overflow: hidden;
+  }
+  .ev .bar { width: 0.7vw; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-flex-shrink: 0; flex-shrink: 0; }
+  .ev .bar span { -webkit-flex: 1 1 0; flex: 1 1 0; }
+  .ev .time { width: 15vw; -webkit-flex-shrink: 0; flex-shrink: 0; padding: 0.9vw 0 0.9vw 1.2vw; font-size: 1.6vw; font-weight: 600; color: #C9D1DE; white-space: nowrap; }
+  .ev .time .end { display: block; font-size: 1.2vw; font-weight: 400; color: #6E7A8E; margin-top: 0.15vw; }
+  .ev .body { padding: 0.9vw 1.2vw 0.9vw 0.4vw; min-width: 0; -webkit-flex: 1 1 auto; flex: 1 1 auto; }
+  .ev .title { font-size: 1.85vw; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ev .meta { font-size: 1.2vw; color: #8C97AA; margin-top: 0.2vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ev .who { font-weight: 600; }
+  .ev.past { opacity: 0.38; }
+  .ev.now { background: #1E2A3D; box-shadow: inset 0 0 0 2px #3C5A85; }
+  .ev.now .time { color: #FFFFFF; }
+  .tomorrow .ev { margin-bottom: 0.5vw; }
+  .tomorrow .ev .time, .tomorrow .ev .body { padding-top: 0.6vw; padding-bottom: 0.6vw; }
+  .tomorrow .ev .title { font-size: 1.55vw; }
+  .tomorrow .ev .time { font-size: 1.4vw; }
+  .empty { font-size: 1.6vw; color: #4F5A6D; padding: 0.6vw 0 1vw; }
+  .more { font-size: 1.25vw; color: #6E7A8E; padding-left: 0.4vw; }
+
+  /* Countdowns + legend */
+  .countdowns { display: -webkit-flex; display: flex; margin-top: 1.2vw; -webkit-flex-shrink: 0; flex-shrink: 0; }
+  .cd {
+    -webkit-flex: 1 1 0; flex: 1 1 0; min-width: 0;
+    background: #161D2A; border-radius: 0.9vw; padding: 0.8vw 1.1vw; margin-right: 0.7vw;
+  }
+  .cd:last-child { margin-right: 0; }
+  .cd .n { font-size: 2.6vw; font-weight: 300; line-height: 1.05; }
+  .cd .n small { font-size: 1.2vw; color: #8C97AA; font-weight: 400; margin-left: 0.3vw; }
+  .cd .what { font-size: 1.2vw; color: #A9B3C4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0.2vw; }
+  .legend { margin-top: 1vw; font-size: 1.15vw; color: #8C97AA; -webkit-flex-shrink: 0; flex-shrink: 0; }
+  .legend span { margin-right: 1.6vw; white-space: nowrap; }
+  .legend i { display: inline-block; width: 0.9vw; height: 0.9vw; border-radius: 50%; margin-right: 0.45vw; vertical-align: -0.05vw; }
+
+  /* Night dimming: a black layer over everything. Tap to brighten briefly. */
+  #dim { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #000; opacity: 0; pointer-events: none; -webkit-transition: opacity 2s; transition: opacity 2s; }
+
+  /* Portrait mount: stack the columns */
+  @media (orientation: portrait) {
+    #app { -webkit-flex-direction: column; flex-direction: column; padding: 3vw; }
+    .left { -webkit-flex: 0 0 auto; flex: 0 0 auto; border-right: 0; border-bottom: 1px solid #222B3A; padding: 0 0 2.4vw; }
+    .right { padding: 2.4vw 0 0; min-height: 0; }
+    .clock { font-size: 20vw; } .clock .ampm { font-size: 5vw; }
+    .date { font-size: 4.4vw; }
+    .wx-now { margin-top: 2vw; }
+    .status { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="left">
+    <div class="clock" id="clock"></div>
+    <div class="date" id="date"></div>
+    <div class="second-clock" id="clock2"></div>
+    <div class="wx-now" id="wxNow"></div>
+    <div class="hourly" id="hourly"></div>
+    <div class="daily" id="daily"></div>
+    <div class="games" id="games"></div>
+    <div class="status" id="status"></div>
+  </div>
+  <div class="right">
+    <div class="banners" id="banners"></div>
+    <div class="section today"><h2>Today</h2>
+      <div class="scroller" id="todayScroll"><ul class="events" id="today"></ul></div>
+      <div class="fade" id="todayFade"><span class="hint">more &darr;</span></div></div>
+    <div class="section tomorrow"><h2 id="tomorrowHead">Tomorrow</h2>
+      <div class="scroller" id="tomorrowScroll"><ul class="events" id="tomorrow"></ul></div>
+      <div class="fade" id="tomorrowFade"><span class="hint">more &darr;</span></div></div>
+    <div class="countdowns" id="countdowns"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+</div>
+<div id="dim"></div>
+
+<script>
+/* ES5 only (no arrow functions, let/const, fetch or template strings) so it
+   runs on older iPads. Settings: */
+var SETTINGS = {
+  lat: 49.5158, lon: 7.5844,          // Kollweiler
+  use24h: false,
+  dimFrom: 22, dimUntil: 6,           // hours, local time
+  dimOpacity: 0.72,
+  eventsEveryMin: 5,
+  weatherEveryMin: 30,
+  secondClock: { label: 'Mya', place: 'DC' },   // US Eastern time; set to null to hide
+  trashEveningFrom: 15,               // show "Tonight: put out ..." from this hour the day before
+  colorBy: 'calendar',                // 'calendar' (Apple calendar colors) or 'person'
+  snapBackMin: 2,                     // minutes untouched before lists scroll back to "now"
+  maxCountdowns: 3
+};
+
+var DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+var state = { data: null, weather: null, lastEvents: 0, lastWeather: 0, undimUntil: 0, lastTouch: 0, html: {} };
+
+function $(id) { return document.getElementById(id); }
+function two(n) { return n < 10 ? '0' + n : '' + n; }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+function parseDay(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function parseWhen(s, allDay) {
+  if (allDay) return parseDay(s);
+  // "2026-12-08T17:00:00.000Z" — parse by hand; very old Safari is picky.
+  var m = /^(\d+)-(\d+)-(\d+)T(\d+):(\d+):(\d+)/.exec(s);
+  return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]));
+}
+function fmtTime(d) {
+  var h = d.getHours(), m = d.getMinutes();
+  if (SETTINGS.use24h) return two(h) + ':' + two(m);
+  var ap = h < 12 ? 'AM' : 'PM';
+  h = h % 12; if (h === 0) h = 12;
+  return h + (m ? ':' + two(m) : '') + ' ' + ap;
+}
+
+function getJSON(url, ok, fail) {
+  var x = new XMLHttpRequest();
+  x.open('GET', url, true);
+  x.timeout = 20000;
+  x.onreadystatechange = function () {
+    if (x.readyState !== 4) return;
+    if (x.status >= 200 && x.status < 300) {
+      try { ok(JSON.parse(x.responseText)); } catch (e) { fail && fail(e); }
+    } else { fail && fail(x.status); }
+  };
+  x.ontimeout = function () { fail && fail('timeout'); };
+  x.send();
+}
+
+/* ---------- clock ---------- */
+function renderClock(now) {
+  var h = now.getHours(), m = now.getMinutes();
+  var html;
+  if (SETTINGS.use24h) html = two(h) + ':' + two(m);
+  else {
+    var ap = h < 12 ? 'AM' : 'PM'; var h12 = h % 12; if (h12 === 0) h12 = 12;
+    html = h12 + ':' + two(m) + '<span class="ampm">' + ap + '</span>';
+  }
+  $('clock').innerHTML = html;
+  $('date').innerHTML = DAYS[now.getDay()] + ', ' + MONTHS[now.getMonth()] + ' ' + now.getDate() +
+    '';
+}
+
+/* ---------- second clock (US Eastern, DST rules built in) ---------- */
+function nthSundayUTC(year, month, n) {          // month 0-based; returns day-of-month
+  var first = new Date(Date.UTC(year, month, 1)).getUTCDay();
+  return 1 + ((7 - first) % 7) + (n - 1) * 7;
+}
+function easternTime(now) {
+  var y = now.getUTCFullYear();
+  var dstStart = Date.UTC(y, 2, nthSundayUTC(y, 2, 2), 7);   // 2 AM EST
+  var dstEnd = Date.UTC(y, 10, nthSundayUTC(y, 10, 1), 6);   // 2 AM EDT
+  var off = (now.getTime() >= dstStart && now.getTime() < dstEnd) ? -4 : -5;
+  var t = new Date(now.getTime() + off * 3600e3);
+  // Build a local Date with Eastern wall-clock values so fmtTime works
+  return new Date(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate(), t.getUTCHours(), t.getUTCMinutes());
+}
+function renderClock2(now) {
+  var sc = SETTINGS.secondClock;
+  if (!sc) { $('clock2').style.display = 'none'; return; }
+  var et = easternTime(now);
+  var dayNote = et.getDate() !== now.getDate() ? ' ' + DAYS[et.getDay()].substr(0, 3) : '';
+  $('clock2').innerHTML = esc(sc.label) + ' in ' + esc(sc.place) + ': <b>' + fmtTime(et) + dayNote + '</b>';
+}
+
+/* ---------- banners ---------- */
+function trashName(t) {
+  if (/gelb|wertstoff|leichtverpack|yellow/i.test(t)) return 'Yellow bags';
+  if (/papier|paper/i.test(t)) return 'Paper';
+  if (/bio|kompost|organic/i.test(t)) return 'Compost';
+  if (/sperr|bulk/i.test(t)) return 'Bulk trash';
+  if (/rest|haus|trash/i.test(t)) return 'Trash';
+  return t;
+}
+function renderBanners(now) {
+  var html = '', i;
+  // Weather warnings
+  var al = (state.data && state.data.alerts) || [];
+  for (i = 0; i < al.length && i < 2; i++) {
+    var a = al[i];
+    if (a.expires && parseWhen(a.expires, false) <= now) continue;
+    var on = a.onset ? parseWhen(a.onset, false) : null, ex = a.expires ? parseWhen(a.expires, false) : null;
+    var when = '';
+    if (on && on > now) {
+      when = cap(dayWord(on, now)) + fmtTime(on);
+      if (ex) when += ' \u2013 ' + (+startOfDay(ex) === +startOfDay(on) ? '' : dayWord(ex, now)) + fmtTime(ex);
+    } else if (ex) when = 'Until ' + dayWord(ex, now) + fmtTime(ex);
+    var name = a.event.charAt(0).toUpperCase() + a.event.slice(1).toLowerCase();
+    html += '<div class="banner ' + esc(a.severity || 'moderate') + '"><span class="bi">&#9888;&#65039;</span><div>' +
+      esc(name) + (a.watch ? ' watch' : ' warning') + '<small>' + esc(when) + '</small></div></div>';
+  }
+  // Trash: evening before, and the morning of
+  var today = startOfDay(now), tomorrow = addDays(today, 1), tonight = [], todayList = [];
+  var evs = (state.data && state.data.events) || [];
+  for (i = 0; i < evs.length; i++) {
+    var e = evs[i];
+    if (!e.trash) continue;
+    var d = startOfDay(parseWhen(e.start, e.allDay));
+    var nm = trashName(e.title);
+    if (+d === +tomorrow && now.getHours() >= SETTINGS.trashEveningFrom && tonight.indexOf(nm) < 0) tonight.push(nm);
+    if (+d === +today && now.getHours() < 12 && todayList.indexOf(nm) < 0) todayList.push(nm);
+  }
+  if (tonight.length) html += '<div class="banner trash"><span class="bi">&#128465;&#65039;</span><div>Tonight: put out ' +
+    esc(tonight.join(' + ')) + '<small>pickup tomorrow morning</small></div></div>';
+  if (todayList.length) html += '<div class="banner trash"><span class="bi">&#128465;&#65039;</span><div>Pickup today: ' +
+    esc(todayList.join(' + ')) + '</div></div>';
+  if (state.html.banners !== html) { state.html.banners = html; $('banners').innerHTML = html; }
+}
+function cap(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
+function dayWord(d, now) {
+  var diff = Math.round((startOfDay(d) - startOfDay(now)) / 864e5);
+  if (diff === 0) return '';
+  if (diff === 1) return 'tomorrow ';
+  return DAYS[d.getDay()].substr(0, 3) + ' ';
+}
+
+/* ---------- next games ---------- */
+function renderGames(now) {
+  if (!state.data) return;
+  var cm = calMap(), next = {}, order = [], evs = state.data.events, i;
+  for (i = 0; i < evs.length; i++) {
+    var e = evs[i];
+    if (!e.sport) continue;
+    var s = parseWhen(e.start, e.allDay), en = parseWhen(e.end, e.allDay);
+    if (en <= now) continue;
+    var team = e.calendars[0];
+    if (!next[team] || s < next[team].s) { if (!next[team]) order.push(team); next[team] = { e: e, s: s, en: en }; }
+  }
+  var html = '';
+  for (i = 0; i < order.length; i++) {
+    var g = next[order[i]], when;
+    var live = !g.e.allDay && g.s <= now;
+    if (live) when = 'On now';
+    else {
+      var diff = Math.round((startOfDay(g.s) - startOfDay(now)) / 864e5);
+      var dayTxt = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff < 7 ? DAYS[g.s.getDay()] : DAYS[g.s.getDay()].substr(0, 3) + ' ' + MONTHS[g.s.getMonth()].substr(0, 3) + ' ' + g.s.getDate();
+      when = dayTxt + (g.e.allDay ? '' : (diff >= 7 ? ' \u00b7 ' : ' ') + fmtTime(g.s));
+    }
+    var tv = g.e.location.split(' \u00b7 ');
+    html += '<div class="game" style="border-left-color:' + (cm[order[i]] || '#8A96A8') + '"><span class="gi">' + g.e.sport + '</span><div>' +
+      '<div class="gt">' + esc(g.e.title) + '</div><div class="gw">' + (live ? '<b style="color:#FF7A6B">' + when + '</b>' : esc(when)) +
+      (tv.length > 1 ? ' &middot; ' + esc(tv[tv.length - 1]) : '') + '</div></div></div>';
+  }
+  if (state.html.games !== html) { state.html.games = html; $('games').innerHTML = html; }
+}
+
+/* ---------- events ---------- */
+function peopleMap() {
+  var map = {};
+  var list = (state.data && state.data.people) || [];
+  for (var i = 0; i < list.length; i++) map[list[i].id] = list[i];
+  return map;
+}
+
+function calMap() {
+  var map = {};
+  var list = (state.data && state.data.calendars) || [];
+  for (var i = 0; i < list.length; i++) map[list[i].name] = list[i].color;
+  return map;
+}
+// Colors for an event's bar: one stripe per calendar (or per person)
+function eventColors(e, pm) {
+  var out = [], i;
+  if (SETTINGS.colorBy === 'calendar') {
+    var cm = calMap();
+    for (i = 0; i < e.calendars.length; i++) out.push(cm[e.calendars[i]] || '#8A96A8');
+  } else {
+    for (i = 0; i < e.people.length; i++) out.push((pm[e.people[i]] || { color: '#8A96A8' }).color);
+  }
+  return out;
+}
+
+function eventsForDay(day) {
+  var out = [];
+  if (!state.data) return out;
+  var dStart = startOfDay(day), dEnd = addDays(dStart, 1);
+  var evs = state.data.events;
+  for (var i = 0; i < evs.length; i++) {
+    var e = evs[i];
+    if (e.trash) continue;
+    var s = parseWhen(e.start, e.allDay), en = parseWhen(e.end, e.allDay);
+    if (en <= s) en = new Date(s.getTime() + (e.allDay ? 864e5 : 0));
+    if (s < dEnd && (en > dStart || (+en === +s && s >= dStart))) {
+      out.push({ e: e, s: s, en: en });
+    }
+  }
+  out.sort(function (a, b) {
+    if (a.e.allDay !== b.e.allDay) return a.e.allDay ? -1 : 1;
+    return a.s - b.s;
+  });
+  return out;
+}
+
+function timeCell(item, day) {
+  var e = item.e, dStart = startOfDay(day), dEnd = addDays(dStart, 1);
+  if (e.allDay) {
+    var total = Math.round((startOfDay(item.en) - startOfDay(item.s)) / 864e5);
+    if (total > 1) {
+      var n = Math.round((dStart - startOfDay(item.s)) / 864e5) + 1;
+      return 'All day<span class="end">Day ' + n + ' of ' + total + '</span>';
+    }
+    return 'All day';
+  }
+  var startsToday = item.s >= dStart, endsToday = item.en <= dEnd;
+  if (!startsToday && !endsToday) return 'All day<span class="end">continues</span>';
+  if (!startsToday) return 'Until<span class="end">' + fmtTime(item.en) + '</span>';
+  if (+item.en === +item.s) return fmtTime(item.s);
+  return fmtTime(item.s) + '<span class="end">' + (endsToday ? 'to ' + fmtTime(item.en) : 'continues') + '</span>';
+}
+
+function eventHTML(item, day, now, pm) {
+  var e = item.e, cls = 'ev';
+  if (+startOfDay(day) === +startOfDay(now)) {
+    if (!e.allDay && item.en <= now) cls += ' past';
+    else if (!e.allDay && item.s <= now && item.en > now) cls += ' now';
+  }
+  var bar = '', names = [], cols = eventColors(e, pm), i;
+  for (i = 0; i < cols.length; i++) bar += '<span style="background:' + cols[i] + '"></span>';
+  for (i = 0; i < e.people.length; i++) {
+    var p = pm[e.people[i]] || { color: '#8A96A8', name: '' };
+    var nameColor = SETTINGS.colorBy === 'calendar' ? '#C9D1DE' : p.color;
+    if (p.name && e.people[i] !== 'family') names.push('<span class="who" style="color:' + nameColor + '">' + esc(p.name) + '</span>');
+  }
+  var meta = names.join(', ');
+  if (e.leaveBy && item.s > now) {
+    var lv = parseWhen(e.leaveBy, false), mins = (lv - now) / 60000;
+    var lcls = mins <= 0 ? 'leave now' : mins <= 20 ? 'leave soon' : 'leave';
+    var ltxt = mins <= 0 ? 'Leave now' : 'Leave by ' + fmtTime(lv);
+    meta = '<span class="' + lcls + '">' + ltxt + '</span> &middot; ' + e.driveMin + ' min drive' + (meta ? ' &middot; ' + meta : '');
+  }
+  if (e.location) meta += (meta ? ' &middot; ' : '') + esc(e.location.split('\n')[0]);
+  if (!e.allDay && item.en > now) cls += ' upcoming';
+  return '<li class="' + cls + '"><div class="bar">' + bar + '</div>' +
+    '<div class="time">' + timeCell(item, day) + '</div>' +
+    '<div class="body"><div class="title">' + (e.sport ? e.sport + ' ' : '') + esc(e.title) + '</div>' +
+    (meta ? '<div class="meta">' + meta + '</div>' : '') + '</div></li>';
+}
+
+function renderList(id, day, now, pm, emptyText) {
+  var items = eventsForDay(day);
+  var html = '';
+  for (var j = 0; j < items.length; j++) html += eventHTML(items[j], day, now, pm);
+  if (!items.length) html = '<li class="empty">' + emptyText + '</li>';
+  if (state.html[id] !== html) {        // only touch the list when it changed, so scrolling isn't disturbed
+    state.html[id] = html;
+    $(id).innerHTML = html;
+  }
+  updateFade(id);
+}
+
+function updateFade(id) {
+  var sc = $(id + 'Scroll');
+  var more = sc.scrollTop + sc.clientHeight < sc.scrollHeight - 4;
+  $(id + 'Fade').className = 'fade' + (more ? ' on' : '');
+}
+
+// After a couple of minutes untouched, put "now" back in view
+function snapBack() {
+  if (Date.now() - state.lastTouch < SETTINGS.snapBackMin * 60000) return;
+  var sc = $('todayScroll'), first = null, lis = $('today').getElementsByTagName('li');
+  for (var i = 0; i < lis.length; i++) {
+    if (/upcoming/.test(lis[i].className)) { first = lis[i]; break; }
+  }
+  var target = 0;
+  if (first) {
+    // keep all-day items at the top visible when they fit
+    target = first.offsetTop > sc.clientHeight * 0.5 ? first.offsetTop : 0;
+  }
+  if (Math.abs(sc.scrollTop - target) > 2) sc.scrollTop = target;
+  $('tomorrowScroll').scrollTop = 0;
+  updateFade('today'); updateFade('tomorrow');
+}
+
+function renderCountdowns(now, pm) {
+  if (!state.data) return;
+  var today = startOfDay(now), seen = {}, items = [];
+  var evs = state.data.events;
+  for (var i = 0; i < evs.length; i++) {
+    var e = evs[i];
+    if (!e.trip && !e.boarding && !e.countdown) continue;
+    var s = parseWhen(e.start, e.allDay), en = parseWhen(e.end, e.allDay);
+    // Only things still ahead (ongoing trips already show "Day X of Y" in Today)
+    if (s < addDays(today, 1)) continue;
+    // On trip calendars, skip short items like a dinner; keep all-day and 3h+ (flights)
+    if (!e.boarding && !e.allDay && (en - s) < 3 * 3600e3) continue;
+    var key = (e.boarding ? 'b' : 't') + e.title.toLowerCase();
+    if (seen[key]) continue;
+    seen[key] = 1;
+    var days = Math.round((startOfDay(s) - today) / 864e5);
+    var num, unit;
+    if (days === 1) { num = '1'; unit = 'day'; }
+    else { num = '' + days; unit = 'days'; }
+    var accent = e.boarding ? '#C08A5B' : eventColors(e, pm)[0];
+    items.push({ s: s, html: '<div class="cd" style="border-top:3px solid ' + accent + '">' +
+      '<div class="n">' + num + (unit ? '<small>' + unit + '</small>' : '') + '</div>' +
+      '<div class="what">' + (e.boarding ? '&#128021; ' : e.school ? '&#127890; ' : '&#9992;&#65039; ') + esc(e.title) + '</div></div>' });
+  }
+  items.sort(function (a, b) { return a.s - b.s; });
+  var html = '';
+  for (var j = 0; j < items.length && j < SETTINGS.maxCountdowns; j++) html += items[j].html;
+  $('countdowns').innerHTML = html;
+  $('countdowns').style.display = html ? '' : 'none';
+}
+
+function renderLegend(pm) {
+  var byCal = SETTINGS.colorBy === 'calendar';
+  var list = (state.data && (byCal ? state.data.calendars : state.data.people)) || [];
+  var html = '';
+  for (var i = 0; i < list.length; i++) {
+    html += '<span><i style="background:' + list[i].color + '"></i>' + esc(list[i].name) + '</span>';
+  }
+  $('legend').innerHTML = html;
+}
+
+function renderEvents(now) {
+  var pm = peopleMap();
+  var tomorrow = addDays(startOfDay(now), 1);
+  $('tomorrowHead').innerHTML = 'Tomorrow<span class="sub">' + DAYS[tomorrow.getDay()] + '</span>';
+  renderList('today', now, now, pm, 'Nothing on the calendar');
+  renderList('tomorrow', tomorrow, now, pm, 'Nothing scheduled');
+  snapBack();
+  renderCountdowns(now, pm);
+  renderLegend(pm);
+  renderBanners(now);
+  renderGames(now);
+}
+
+/* ---------- weather (Open-Meteo, no key) ---------- */
+function wxIcon(code, isDay) {
+  if (code === 0) return isDay === 0 ? '&#127769;' : '&#9728;&#65039;';
+  if (code === 1) return isDay === 0 ? '&#127769;' : '&#127780;&#65039;';
+  if (code === 2) return '&#9925;';
+  if (code === 3) return '&#9729;&#65039;';
+  if (code === 45 || code === 48) return '&#127787;&#65039;';
+  if (code >= 51 && code <= 57) return '&#127782;&#65039;';
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return '&#127783;&#65039;';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return '&#127784;&#65039;';
+  if (code >= 95) return '&#9928;&#65039;';
+  return '&#9729;&#65039;';
+}
+function wxText(code) {
+  var t = { 0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Cloudy',45:'Fog',48:'Freezing fog',
+    51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Freezing drizzle',
+    61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',
+    71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Showers',81:'Showers',82:'Heavy showers',
+    85:'Snow showers',86:'Snow showers',95:'Thunderstorm',96:'Thunderstorm',99:'Thunderstorm' };
+  return t[code] || '';
+}
+
+function loadWeather() {
+  var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + SETTINGS.lat + '&longitude=' + SETTINGS.lon +
+    '&current=temperature_2m,apparent_temperature,weather_code,is_day' +
+    '&hourly=temperature_2m,weather_code,precipitation_probability,is_day' +
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+    '&temperature_unit=fahrenheit&timezone=Europe%2FBerlin&forecast_days=6';
+  getJSON(url, function (d) { state.weather = d; state.lastWeather = Date.now(); renderWeather(new Date()); },
+    function () { /* keep showing the last forecast */ });
+}
+
+function hourKey(d) { return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + 'T' + two(d.getHours()) + ':00'; }
+
+function renderWeather(now) {
+  var w = state.weather; if (!w) return;
+  var c = w.current, dl = w.daily, hr = w.hourly;
+  var hi = Math.round(dl.temperature_2m_max[0]), lo = Math.round(dl.temperature_2m_min[0]);
+  $('wxNow').innerHTML = '<div class="icon">' + wxIcon(c.weather_code, c.is_day) + '</div>' +
+    '<div class="temp">' + Math.round(c.temperature_2m) + '&deg;</div>' +
+    '<div class="desc"><b>' + wxText(c.weather_code) + '</b><br>Feels ' + Math.round(c.apparent_temperature) +
+    '&deg; &middot; H ' + hi + '&deg; L ' + lo + '&deg;</div>';
+
+  // Next 6 hours, starting with the coming hour
+  var start = hr.time.indexOf(hourKey(new Date(now.getTime() + 3600e3)));
+  var h = '';
+  if (start >= 0) {
+    for (var i = start; i < start + 6 && i < hr.time.length; i++) {
+      var hh = +hr.time[i].substr(11, 2);
+      var lbl = SETTINGS.use24h ? two(hh) : ((hh % 12 || 12) + (hh < 12 ? 'a' : 'p'));
+      var pop = hr.precipitation_probability[i];
+      h += '<div class="cell"><div class="lbl">' + lbl + '</div><div class="ic">' + wxIcon(hr.weather_code[i], hr.is_day[i]) +
+        '</div><div class="t">' + Math.round(hr.temperature_2m[i]) + '&deg;</div><div class="pop">' + (pop >= 20 ? pop + '%' : '') + '</div></div>';
+    }
+  }
+  $('hourly').innerHTML = h;
+
+  // 5-day: today + next 4
+  var d = '';
+  for (var j = 0; j < 5 && j < dl.time.length; j++) {
+    var day = parseDay(dl.time[j]);
+    var name = j === 0 ? 'Today' : DAYS[day.getDay()].substr(0, 3);
+    var p = dl.precipitation_probability_max[j];
+    d += '<div class="cell"><div class="lbl">' + name + '</div><div class="ic">' + wxIcon(dl.weather_code[j], 1) +
+      '</div><div class="t">' + Math.round(dl.temperature_2m_max[j]) + '&deg; <span class="lo">' + Math.round(dl.temperature_2m_min[j]) +
+      '&deg;</span></div><div class="pop">' + (p >= 20 ? p + '%' : '') + '</div></div>';
+  }
+  $('daily').innerHTML = d;
+}
+
+/* ---------- calendar data ---------- */
+function loadEvents() {
+  getJSON('events.json?ts=' + Date.now(), function (d) {
+    state.data = d; state.lastEvents = Date.now(); renderEvents(new Date()); renderStatus(new Date());
+  }, function () { renderStatus(new Date()); });
+}
+
+function renderStatus(now) {
+  var el = $('status');
+  if (!state.data) { el.innerHTML = 'Loading calendar&hellip;'; return; }
+  var gen = parseWhen(state.data.generated, false);
+  var mins = Math.round((now - gen) / 60000);
+  var text = 'Calendar synced ' + (mins < 1 ? 'just now' : mins < 60 ? mins + ' min ago' : Math.round(mins / 60) + ' h ago');
+  var bad = [];
+  var errs = state.data.errors || [];
+  for (var i = 0; i < errs.length; i++) bad.push(errs[i].calendar);
+  if (bad.length) text += ' &middot; not updating: ' + esc(bad.join(', '));
+  el.innerHTML = text;
+  el.className = 'status' + (mins > 120 || bad.length ? ' warn' : '');
+}
+
+/* ---------- dimming ---------- */
+function isNight(now) {
+  var h = now.getHours();
+  return SETTINGS.dimFrom > SETTINGS.dimUntil ? (h >= SETTINGS.dimFrom || h < SETTINGS.dimUntil)
+    : (h >= SETTINGS.dimFrom && h < SETTINGS.dimUntil);
+}
+function renderDim(now) {
+  var dim = isNight(now) && Date.now() > state.undimUntil;
+  $('dim').style.opacity = dim ? SETTINGS.dimOpacity : 0;
+}
+document.addEventListener('touchstart', function () { state.lastTouch = Date.now(); state.undimUntil = Date.now() + 60000; renderDim(new Date()); }, false);
+$('todayScroll').addEventListener('scroll', function () { state.lastTouch = Date.now(); updateFade('today'); }, false);
+$('tomorrowScroll').addEventListener('scroll', function () { state.lastTouch = Date.now(); updateFade('tomorrow'); }, false);
+document.addEventListener('click', function () { state.undimUntil = Date.now() + 60000; renderDim(new Date()); }, false);
+
+/* ---------- main loop ---------- */
+var lastMinute = -1, lastDay = -1, bootDay = new Date().getDate();
+function tick() {
+  var now = new Date();
+  if (now.getMinutes() !== lastMinute) {
+    lastMinute = now.getMinutes();
+    renderClock(now);
+    renderClock2(now);
+    renderDim(now);
+    if (state.data) { renderEvents(now); renderStatus(now); }
+    if (state.weather) renderWeather(now);
+    if (Date.now() - state.lastEvents > SETTINGS.eventsEveryMin * 60000) loadEvents();
+    if (Date.now() - state.lastWeather > SETTINGS.weatherEveryMin * 60000) loadWeather();
+    // Full reload once a night (3 AM) to pick up page updates and clear memory
+    if (now.getHours() === 3 && now.getDate() !== bootDay) { location.reload(); return; }
+  }
+  setTimeout(tick, 1000 - (now.getMilliseconds() % 1000) + 20);
+}
+tick();
+</script>
+</body>
+</html>
