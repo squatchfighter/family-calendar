@@ -14,7 +14,7 @@ no-school days and breaks, and the next Notre Dame, FCK and USWNT games.
 
 ## Setup (about 15 minutes)
 
-1. **Create the repo.** On GitHub: New repository → name `family-calendar` → Public → Create.
+1. **Create the repo.** On GitHub: New repository → name `cal` → Public → Create.
 2. **Upload the files.** Unzip, then on the repo page choose *Add file → Upload files* and
    drag in everything. On a Mac, press **Cmd+Shift+.** in Finder first so the hidden
    `.github` folder shows up and gets uploaded with the rest.
@@ -23,7 +23,7 @@ no-school days and breaks, and the next Notre Dame, FCK and USWNT games.
    Remove a line if you don't want a calendar. Commit.
 4. **Turn on Pages.** Settings → Pages → Source: **GitHub Actions**.
 5. **Run it once.** Actions → *Update wall calendar* → Run workflow. When it's green, the
-   page is at `https://squatchfighter.github.io/family-calendar/`.
+   page is at `https://squatchfighter.github.io/cal/`.
 6. **iPad.** Open that URL in Safari → Share → Add to Home Screen, and open it from the
    new icon (full screen). Settings → Display & Brightness → Auto-Lock → **Never**.
    Optional: Accessibility → Guided Access to lock the iPad to the display.
