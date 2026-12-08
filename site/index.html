@@ -212,8 +212,8 @@
 var SETTINGS = {
   lat: 49.5158, lon: 7.5844,          // Kollweiler
   use24h: false,
-  dimFrom: 22, dimUntil: 6,           // hours, local time
-  dimOpacity: 0.72,
+  dimFrom: 22, dimUntil: 6,           // hours, local time (dimming is off: see dimOpacity)
+  dimOpacity: 0,                      // 0 = never dim; e.g. 0.7 to dim at night
   eventsEveryMin: 5,
   weatherEveryMin: 30,
   secondClock: { label: 'Mya', place: 'DC' },   // US Eastern time; set to null to hide
