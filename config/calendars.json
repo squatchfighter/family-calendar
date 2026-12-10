@@ -68,7 +68,8 @@
     {
       "name": "Mike - Appointments",
       "person": "mike",
-      "url": "webcal://p116-caldav.icloud.com/published/2/MTgxMTcyODgyMTgxMTcyOKcrfkrW34NhzEG2Bb-nrnWRoMtm3QLAPxt4HeBQ0ny5RVyQ9uZaNeCdzf-kYbsKQt4gAygrgdr77gj0P7_BUeI"
+      "url": "webcal://p116-caldav.icloud.com/published/2/MTgxMTcyODgyMTgxMTcyOKcrfkrW34NhzEG2Bb-nrnWRoMtm3QLAPxt4HeBQ0ny5RVyQ9uZaNeCdzf-kYbsKQt4gAygrgdr77gj0P7_BUeI",
+      "private": true
     },
     {
       "name": "Our Calendar",
@@ -142,5 +143,59 @@
         "https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/130/schedule?fixture=true"
       ]
     }
-  ]
+  ],
+  "privacy": {
+    "note": "Titles on private calendars, or matching these words, show as 'Appointment' (person and leave-by time still show). Assume guests can see the kitchen screen.",
+    "label": "Appointment",
+    "keywords": [
+      "appt",
+      "appointment",
+      "doctor",
+      "dr",
+      "dentist",
+      "dental",
+      "ortho",
+      "orthodontist",
+      "laser",
+      "hair removal",
+      "brows",
+      "wax",
+      "waxing",
+      "botox",
+      "derm",
+      "dermatolog",
+      "therapy",
+      "therapist",
+      "counsel",
+      "counseling",
+      "psych",
+      "physical",
+      "physio",
+      "clinic",
+      "hospital",
+      "surgery",
+      "surgeon",
+      "consult",
+      "pharmacy",
+      "prescription",
+      "lab",
+      "blood",
+      "x-ray",
+      "mri",
+      "vaccine",
+      "shot",
+      "checkup",
+      "check-up",
+      "vet",
+      "massage",
+      "facial",
+      "nails",
+      "haircut",
+      "salon",
+      "bank",
+      "lawyer",
+      "attorney",
+      "tax"
+    ]
+  }
 }

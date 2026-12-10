@@ -7,6 +7,7 @@
 
 import fs from 'node:fs/promises';
 import IcalExpander from 'ical-expander';
+import { createHash } from 'node:crypto';
 
 const CONFIG_PATH = process.env.CONFIG_PATH || 'config/calendars.json';
 const SCHOOL_PATH = process.env.SCHOOL_PATH || 'config/school.json';
@@ -256,6 +257,17 @@ for (const ev of all) {
 for (const ev of merged) {
   if (ev.people.length > 1) ev.people = ev.people.filter(p => p !== 'family');
 }
+// ---------- privacy: the kitchen screen (and the public events file) is visible to guests ----------
+const priv = cfg.privacy || {};
+const privateCals = new Set(cfg.calendars.filter(c => c.private).map(c => c.name));
+const privRe = (priv.keywords || []).length
+  ? new RegExp('(^|[^a-z])(' + priv.keywords.map(reEsc).join('|') + ')', 'i') : null;
+for (const ev of merged) {
+  if (ev.sport || ev.trash || ev.school) continue;
+  const isPrivate = ev.calendars.some(c => privateCals.has(c)) || (privRe && privRe.test(ev.title));
+  if (isPrivate) { ev.private = true; ev.title = priv.label || 'Appointment'; }
+}
+
 const boardingRe = new RegExp((cfg.boardingKeywords || []).map(reEsc).join('|') || '$^', 'i');
 for (const ev of merged) ev.boarding = boardingRe.test(ev.title);
 
@@ -266,7 +278,8 @@ const prevCache = (previous && previous.travelCache) || {};
 const homeKey = home.lat.toFixed(4) + ',' + home.lon.toFixed(4);
 const cache = {
   home: homeKey,
-  places: { ...(prevCache.places || {}) },
+  // keep only hashed keys (older plain-text address keys are dropped)
+  places: Object.fromEntries(Object.entries(prevCache.places || {}).filter(([k]) => /^[0-9a-f]{16}$/.test(k))),
   // drive times are from home, so start over if home moved
   routes: prevCache.home === homeKey ? { ...(prevCache.routes || {}) } : {}
 };
@@ -275,7 +288,8 @@ const skipLoc = new RegExp((lb.skipWords || ['zoom', 'teams', 'webex', 'online',
 let geocodes = 0, routesLooked = 0;
 
 async function geocode(loc) {
-  const key = loc.toLowerCase().trim();
+  // Hashed so the public events file doesn't list addresses
+  const key = createHash('sha1').update(loc.toLowerCase().trim()).digest('hex').slice(0, 16);
   if (key in cache.places) return cache.places[key];
   if (geocodes >= (lb.maxNewLookups || 15)) return undefined;   // try again next run
   geocodes++;
@@ -328,6 +342,8 @@ for (const t of ['places', 'routes']) {
   const keys = Object.keys(cache[t]);
   if (keys.length > 400) for (const k of keys.slice(0, keys.length - 400)) delete cache[t][k];
 }
+
+for (const ev of merged) { if (ev.private) { delete ev.location; delete ev.geo; } }
 
 // ---------- DWD weather warnings (Bright Sky) ----------
 let alerts = [];
