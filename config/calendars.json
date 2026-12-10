@@ -119,18 +119,6 @@
       ]
     },
     {
-      "name": "1. FC Kaiserslautern",
-      "short": "FCK",
-      "icon": "⚽",
-      "color": "#D7263D",
-      "espnId": "130",
-      "durationHours": 2,
-      "schedules": [
-        "https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/130/schedule",
-        "https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/130/schedule?fixture=true"
-      ]
-    },
-    {
       "name": "USWNT",
       "short": "USWNT",
       "icon": "🇺🇸",
@@ -140,6 +128,18 @@
       "schedules": [
         "https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/2765/schedule",
         "https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/2765/schedule?fixture=true"
+      ]
+    },
+    {
+      "name": "1. FC Kaiserslautern",
+      "short": "FCK",
+      "icon": "⚽",
+      "color": "#D7263D",
+      "espnId": "130",
+      "durationHours": 2,
+      "schedules": [
+        "https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/130/schedule",
+        "https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/130/schedule?fixture=true"
       ]
     }
   ]

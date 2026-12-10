@@ -188,12 +188,21 @@ for (const team of cfg.sports || []) {
           title += ` (${us.score.displayValue ?? us.score}–${them.score.displayValue ?? them.score})`;
         }
         const tv = (c.broadcasts || []).map(b => b.media && b.media.shortName).filter(Boolean).slice(0, 2);
+        // Team logos, resized by ESPN's image service so the iPad downloads small files
+        const logoOf = comp => {
+          const href = comp && comp.team && ((comp.team.logos && comp.team.logos[0] && comp.team.logos[0].href) || comp.team.logo);
+          if (!href) return null;
+          const path = href.replace(/^https?:\/\/a\.espncdn\.com/, '');
+          return path.startsWith('/i/') ? `https://a.espncdn.com/combiner/i?img=${path}&h=96&w=96` : href;
+        };
         const timeKnown = c.timeValid !== false && !c.status?.type?.detail?.includes('TBD');
         const ev = {
           title, allDay: !timeKnown,
           location: [c.venue && c.venue.fullName, tv.join('/')].filter(Boolean).join(' · '),
           calendars: [team.name], people: ['family'], trip: false,
-          sport: team.icon || '🏟'
+          sport: team.icon || '🏟',
+          logoUs: logoOf(us), logoThem: logoOf(them),
+          away: !(us && us.homeAway === 'home')
         };
         if (timeKnown) {
           ev.start = start.toISOString();
@@ -355,6 +364,7 @@ for (const c of calendarsOut) {
 }
 
 const output = {
+  teamPriority: (cfg.sports || []).map(t => t.name),
   generated: now.toISOString(),
   calendars: calendarsOut.concat(extraCalendars),
   people: people.map(({ id, name, color }) => ({ id, name, color })),
