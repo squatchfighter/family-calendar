@@ -530,6 +530,43 @@ function snapBack() {
   updateFade('today'); updateFade('tomorrow');
 }
 
+/* Countdown icon from what the event is. First match wins.
+   Tip: start an event title with an emoji to choose the icon yourself. */
+var COUNTDOWN_ICONS = [
+  [/flight|flug|fly|flying|airport|lufthansa|united|luxair|condor|\b(fra|lux|iad|dca)\b/i, '\u2708\uFE0F'],  // plane
+  [/christmas market|weihnachtsmarkt|christkindl|xmas market/i, '\uD83C\uDF84'],                    // tree
+  [/in town|visit|staying with|sleeping over|sleepover|coming over|guests?/i, '\uD83D\uDC4B'],      // wave
+  [/birthday|b-?day|geburtstag/i, '\uD83C\uDF82'],                                                  // cake
+  [/wedding|hochzeit/i, '\uD83D\uDC8D'],                                                            // ring
+  [/concert|konzert|show|theat(er|re)|musical/i, '\uD83C\uDFB6'],                                   // music
+  [/graduation|commencement/i, '\uD83C\uDF93'],                                                     // cap
+  [/ski|snowboard/i, '\u26F7\uFE0F'],                                                               // skier
+  [/beach|cruise|strand/i, '\uD83C\uDFD6\uFE0F'],                                                  // beach
+  [/camp|showcase|tournament|turnier|meet\b|race|marathon/i, '\uD83C\uDFC5'],                      // medal
+  [/party|feier|fest\b|celebration/i, '\uD83C\uDF89'],                                             // party
+  [/christmas|weihnacht|xmas/i, '\uD83C\uDF84'],                                                    // tree
+  [/thanksgiving/i, '\uD83E\uDD83'],                                                                // turkey
+  [/new year|silvester/i, '\uD83C\uDF86']                                                           // fireworks
+];
+var LEAD_EMOJI = /^(?:[\u2600-\u27BF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDD00-\uDFFF])[\uFE0F\u200D]*\s*/;
+function stripLeadEmoji(t) { return t.replace(LEAD_EMOJI, ''); }
+function countdownIcon(e, s, en) {
+  if (e.boarding) return '\uD83D\uDC15';           // dog
+  if (e.school) return '\uD83C\uDF92';             // backpack
+  var lead = LEAD_EMOJI.exec(e.title);
+  if (lead) return lead[0].replace(/\s+$/, '');      // the title's own emoji wins
+  for (var i = 0; i < COUNTDOWN_ICONS.length; i++) {
+    if (COUNTDOWN_ICONS[i][0].test(e.title)) {
+      // "Christmas in Florida" is a trip, not a party: multi-day away trips keep the suitcase/plane below
+      if (COUNTDOWN_ICONS[i][1] === '\uD83C\uDF84' && /christmas|weihnacht|xmas/i.test(e.title) && !/market|markt|christkindl/i.test(e.title) && (en - s) >= 2 * 864e5 && / in /i.test(e.title)) break;
+      return COUNTDOWN_ICONS[i][1];
+    }
+  }
+  // Multi-day trips: plane for work travel, suitcase otherwise (we can't tell driving from flying)
+  if ((en - s) >= 2 * 864e5) return e.calendars.indexOf('Mike - Work Travel') >= 0 ? '\u2708\uFE0F' : '\uD83E\uDDF3';
+  return '\uD83D\uDCC5';                             // calendar
+}
+
 function renderCountdowns(now, pm) {
   if (!state.data) return;
   var today = startOfDay(now), seen = {}, items = [];
@@ -553,7 +590,7 @@ function renderCountdowns(now, pm) {
     var accent = e.boarding ? '#C08A5B' : eventColors(e, pm)[0];
     items.push({ s: s, html: '<div class="cd" style="border-top:3px solid ' + accent + '">' +
       '<div class="n">' + num + (unit ? '<small>' + unit + '</small>' : '') + '</div>' +
-      '<div class="what">' + (e.boarding ? '&#128021; ' : e.school ? '&#127890; ' : '&#9992;&#65039; ') + esc(e.title) + '</div></div>' });
+      '<div class="what">' + countdownIcon(e, s, en) + ' ' + esc(stripLeadEmoji(e.title)) + '</div></div>' });
   }
   items.sort(function (a, b) { return a.s - b.s; });
   var html = '';
