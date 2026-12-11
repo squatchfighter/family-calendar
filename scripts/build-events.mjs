@@ -421,6 +421,23 @@ async function airportPos(code) {
     return airportDb[code] || null;
   } catch { airportDb = airportDb || {}; return null; }
 }
+// Hard budget stop: FlightAware's free allowance is $5/month. Check this month's spend (the usage
+// lookup itself is free) and stop paid lookups at $4, so the bill stays at $0.
+const FA_BUDGET = 4.0;
+let faBudget = null;
+async function faBudgetOk(key) {
+  if (faBudget !== null) return faBudget;
+  try {
+    const r = await fetch('https://aeroapi.flightaware.com/aeroapi/account/usage', { headers: { 'x-apikey': key } });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const u = await r.json();
+    const cost = typeof u.total_cost === 'number' ? u.total_cost : null;
+    console.log('FlightAware usage this month: ' + (cost === null ? 'unknown' : '$' + cost.toFixed(2)) + ' (' + (u.total_calls || 0) + ' calls)');
+    faBudget = cost === null ? false : cost < FA_BUDGET;   // unknown spend -> don't risk it
+    if (!faBudget) console.log('FlightAware paused: monthly budget reached or usage unknown');
+  } catch (err) { console.log('FlightAware usage check failed: ' + err.message); faBudget = false; }
+  return faBudget;
+}
 const FLIGHT_RE = /\b([A-Z][A-Z0-9]|[0-9][A-Z])\s?0*(\d{1,4})\b/g;
 const ROUTE_RE = /\b([A-Z]{3})\s*(?:-|–|—|→|->|>|\/|to)\s*([A-Z]{3})\b/;
 function findFlights(title) {
@@ -478,7 +495,7 @@ try {
     // the scheduled landing, and at most every 20 minutes (otherwise reuse the last answer)
     const faWindow = now > new Date(dep.getTime() - 6 * 3600e3) && now < new Date(arr.getTime() + 3600e3);
     const faFresh = prev && prev.fa && prev.fa.at && (now - new Date(prev.fa.at)) < 20 * 60e3;
-    if (faKey && callsign && faWindow && !faFresh) {
+    if (faKey && callsign && faWindow && !faFresh && await faBudgetOk(faKey)) {
       try {
         const q = new URLSearchParams({ ident_type: 'designator',
           start: new Date(dep.getTime() - 12 * 3600e3).toISOString().slice(0, 19) + 'Z',
