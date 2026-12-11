@@ -479,6 +479,7 @@ for (const c of calendarsOut) {
 const output = {
   teamPriority: (rhsName ? [rhsName] : []).concat((cfg.sports || []).map(t => t.name)),
   generated: now.toISOString(),
+  pageVersion: (process.env.GITHUB_SHA || '').slice(0, 12),
   calendars: calendarsOut.concat(extraCalendars),
   people: people.map(({ id, name, color }) => ({ id, name, color })),
   alerts,

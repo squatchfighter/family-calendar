@@ -28,6 +28,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Stamp page version
+        run: sed -i "s/__PAGE_VERSION__/${GITHUB_SHA::12}/" site/index.html
       - run: node scripts/build-events.mjs
         env:
           FLIGHTAWARE_API_KEY: ${{ secrets.FLIGHTAWARE_API_KEY }}

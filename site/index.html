@@ -911,6 +911,13 @@ function renderWeather(now) {
 /* ---------- calendar data ---------- */
 function loadEvents() {
   getJSON('events.json?ts=' + Date.now(), function (d) {
+    // Self-update: if a newer page has been published, reload once to pick it up
+    var mine = '__PAGE_VERSION__';
+    if (d.pageVersion && mine.indexOf('PAGE_VERSION') < 0 && d.pageVersion !== mine &&
+        location.search.indexOf('v=' + d.pageVersion) < 0 && $('fmap').style.display !== 'block') {
+      location.replace(location.pathname + '?v=' + d.pageVersion);
+      return;
+    }
     state.data = d; state.lastEvents = Date.now(); renderEvents(new Date()); renderStatus(new Date());
   }, function () { renderStatus(new Date()); });
 }
