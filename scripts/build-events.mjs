@@ -447,7 +447,8 @@ try {
     if (nums.length !== 1) continue;
     const r = ROUTE_RE.exec(ev.title);
     const who = (ev.people || []).filter(x => x !== 'family').map(nameOf);
-    candidates.push({ source: 'calendar', who: who.length ? who.join(' & ') : 'Family', flight: nums[0],
+    const named = (ev.title.split('✈')[0] || '').replace(/[-–:|]+\s*$/, '').trim();   // "Tom & Linda ✈ AA 70 ..." keeps guest names
+    candidates.push({ source: 'calendar', who: ev.title.indexOf('✈') > 0 && named ? named : (who.length ? who.join(' & ') : 'Family'), flight: nums[0],
       from: r ? r[1] : null, to: r ? r[2] : null, depart: ev.start, arrive: ev.end });
   }
   // One entry per flight per day (calendar and email can both have it)
