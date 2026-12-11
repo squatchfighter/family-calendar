@@ -474,7 +474,11 @@ try {
     }
     // Status and estimated times from FlightAware AeroAPI (optional; needs FLIGHTAWARE_API_KEY secret)
     const faKey = process.env.FLIGHTAWARE_API_KEY;
-    if (faKey && callsign) {
+    // Keep FlightAware costs inside the free allowance: only from 6 h before departure to 1 h after
+    // the scheduled landing, and at most every 20 minutes (otherwise reuse the last answer)
+    const faWindow = now > new Date(dep.getTime() - 6 * 3600e3) && now < new Date(arr.getTime() + 3600e3);
+    const faFresh = prev && prev.fa && prev.fa.at && (now - new Date(prev.fa.at)) < 20 * 60e3;
+    if (faKey && callsign && faWindow && !faFresh) {
       try {
         const q = new URLSearchParams({ ident_type: 'designator',
           start: new Date(dep.getTime() - 12 * 3600e3).toISOString().slice(0, 19) + 'Z',
