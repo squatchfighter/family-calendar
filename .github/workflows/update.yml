@@ -34,6 +34,7 @@ jobs:
         env:
           FLIGHTAWARE_API_KEY: ${{ secrets.FLIGHTAWARE_API_KEY }}
           FLIGHTS_JSON: ${{ secrets.FLIGHTS_JSON }}
+          FLIGHTS_CAL_URL: ${{ secrets.FLIGHTS_CAL_URL }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

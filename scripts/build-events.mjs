@@ -118,6 +118,9 @@ let all = [];
 const calColors = {};
 // Calendars without a link yet are simply left out until one is added
 const activeCals = cfg.calendars.filter(c => c.url && !c.url.startsWith('PASTE_'));
+// Private "Flights" Google calendar (secret iCal link kept in the FLIGHTS_CAL_URL repo secret).
+// Its events only feed the flight tracker; they are not listed on the day lists.
+if (process.env.FLIGHTS_CAL_URL) activeCals.push({ name: 'Flights', url: process.env.FLIGHTS_CAL_URL.trim(), person: 'family', flightsOnly: true, color: '#4F7DF3' });
 for (const cal of activeCals) {
   try {
     const ics = await loadIcs(cal.url);
@@ -513,6 +516,8 @@ try {
     out.source = f.source;
     flightsOut.push(out);
   }
+  // Flights-calendar events have done their job; keep them off the day lists
+  for (let i = merged.length - 1; i >= 0; i--) if (merged[i].calendars.length === 1 && merged[i].calendars[0] === 'Flights') merged.splice(i, 1);
   console.log(`OK   Flights: ${flightsOut.length} active` + (process.env.FLIGHTAWARE_API_KEY ? ' (with FlightAware status)' : ''));
 } catch (err) { console.log('SKIP Flights: ' + err.message); }
 
