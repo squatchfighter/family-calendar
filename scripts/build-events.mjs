@@ -402,10 +402,52 @@ const AIRLINE_ICAO = { AA:'AAL', UA:'UAL', DL:'DAL', LH:'DLH', LG:'LGL', LX:'SWR
   BA:'BAW', AF:'AFR', KL:'KLM', TP:'TAP', IB:'IBE', FR:'RYR', U2:'EZY', DE:'CFG', '4Y':'OCN', AC:'ACA', TK:'THY',
   EK:'UAE', QR:'QTR', SK:'SAS', AY:'FIN', LO:'LOT', AZ:'ITY', EI:'EIN', WN:'SWA', AS:'ASA', B6:'JBU' };
 let flightsOut = [];
+// Airport coordinates for the map (small built-in list; anything else looked up once per run)
+const AIRPORT_POS = { FRA:[50.033,8.571], LUX:[49.626,6.211], HHN:[49.949,7.264], SCN:[49.215,7.110], DFW:[32.897,-97.038],
+  IAD:[38.953,-77.456], DCA:[38.852,-77.038], BWI:[39.177,-76.668], ORD:[41.974,-87.907], SBN:[41.708,-86.317] };
+let airportDb = null;
+async function airportPos(code) {
+  if (!code) return null;
+  if (AIRPORT_POS[code]) return AIRPORT_POS[code];
+  try {
+    if (!airportDb) {
+      const all = await getJSON('https://raw.githubusercontent.com/mwgg/Airports/master/airports.json');
+      airportDb = {};
+      for (const k in all) if (all[k].iata) airportDb[all[k].iata] = [+all[k].lat.toFixed(3), +all[k].lon.toFixed(3)];
+    }
+    return airportDb[code] || null;
+  } catch { airportDb = airportDb || {}; return null; }
+}
+const FLIGHT_RE = /\b([A-Z][A-Z0-9]|[0-9][A-Z])\s?0*(\d{1,4})\b/g;
+const ROUTE_RE = /\b([A-Z]{3})\s*(?:-|–|—|→|->|>|\/|to)\s*([A-Z]{3})\b/;
+function findFlights(title) {
+  // "LH 418", "UA961" etc. Only known airline codes count, so "B5" or "A1" in a title is ignored.
+  const out = []; let m; FLIGHT_RE.lastIndex = 0;
+  while ((m = FLIGHT_RE.exec(title || ''))) if (AIRLINE_ICAO[m[1]]) out.push(m[1] + ' ' + m[2]);
+  return out;
+}
 try {
   const fcfg = JSON.parse(await fs.readFile(process.env.FLIGHTS_PATH || 'config/flights.json', 'utf8'));
   const prevFlights = Object.fromEntries(((previous && previous.flights) || []).map(f => [f.flight + '|' + f.depart, f]));
-  for (const f of fcfg.flights || []) {
+  const nameOf = id => (people.find(p => p.id === id) || {}).name || 'Family';
+  const candidates = (fcfg.flights || []).map(f => Object.assign({ source: 'list' }, f));
+  // Flights written into calendar events, e.g. "✈ LH 418 FRA–IAD" (start = departure, end = arrival)
+  for (const ev of merged) {
+    if (ev.private || ev.allDay || !ev.end || ev.sport || ev.trash) continue;
+    const nums = findFlights(ev.title);
+    if (nums.length !== 1) continue;
+    const r = ROUTE_RE.exec(ev.title);
+    const who = (ev.people || []).filter(x => x !== 'family').map(nameOf);
+    candidates.push({ source: 'calendar', who: who.length ? who.join(' & ') : 'Family', flight: nums[0],
+      from: r ? r[1] : null, to: r ? r[2] : null, depart: ev.start, arrive: ev.end });
+  }
+  // One entry per flight per day (calendar and email can both have it)
+  const seen = new Set(), list = [];
+  for (const f of candidates) {
+    const key = f.flight.replace(/\s+/g, '').toUpperCase() + '|' + new Date(f.depart).toISOString().slice(0, 10);
+    if (seen.has(key)) continue; seen.add(key); list.push(f);
+  }
+  for (const f of list) {
     const dep = new Date(f.depart), arr = new Date(f.arrive);
     if (now < new Date(dep.getTime() - 24 * 3600e3) || now > new Date(arr.getTime() + 3 * 3600e3)) continue;
     const m = /^([A-Z0-9]{2})\s*0*(\d{1,4})$/i.exec(f.flight.trim());
@@ -434,6 +476,8 @@ try {
         const leg = (fj.flights || []).filter(x => x.scheduled_out || x.scheduled_off)
           .sort((a, b) => Math.abs(new Date(a.scheduled_out || a.scheduled_off) - dep) - Math.abs(new Date(b.scheduled_out || b.scheduled_off) - dep))[0];
         if (leg) {
+          if (!out.from && leg.origin) out.from = leg.origin.code_iata || null;
+          if (!out.to && leg.destination) out.to = leg.destination.code_iata || null;
           out.fa = {
             status: leg.status || '', cancelled: !!leg.cancelled, diverted: !!leg.diverted,
             estOut: leg.actual_out || leg.estimated_out || leg.scheduled_out || null,
@@ -458,6 +502,9 @@ try {
         }
       } catch (err) { console.log('FAIL FlightAware ' + f.flight + ': ' + err.message); if (prev && prev.fa) out.fa = prev.fa; }
     } else if (prev && prev.fa) out.fa = prev.fa;
+    if (!out.from || !out.to) { console.log('SKIP flight ' + f.flight + ': no route (add e.g. FRA–IAD to the event title)'); continue; }
+    out.fromPos = await airportPos(out.from); out.toPos = await airportPos(out.to);
+    out.source = f.source;
     flightsOut.push(out);
   }
   console.log(`OK   Flights: ${flightsOut.length} active` + (process.env.FLIGHTAWARE_API_KEY ? ' (with FlightAware status)' : ''));

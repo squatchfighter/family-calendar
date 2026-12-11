@@ -409,7 +409,7 @@ function flightState(f, now) {
     if (fa.estOut) st.etd = parseWhen(fa.estOut, false);
     if (fa.estIn) st.eta = parseWhen(fa.estIn, false);
   }
-  var dest = AIRPORTS[f.to], orig = AIRPORTS[f.from], pos = f.pos, posAt = pos ? parseWhen(pos.at, false) : null;
+  var dest = (AIRPORTS[f.to] || f.toPos), orig = (AIRPORTS[f.from] || f.fromPos), pos = f.pos, posAt = pos ? parseWhen(pos.at, false) : null;
   var fresh = pos && posAt && (now - posAt) < 90 * 60000 && pos.alt !== 'ground' && pos.gs > 150;
   if (fresh && dest && !(fa && fa.estIn)) {
     var leftKm = km([pos.lat, pos.lon], dest);
@@ -511,7 +511,7 @@ function planeSpot(f, st, route, now) {
 }
 function drawFlightMap(idx) {
   var f = state.data.flights[idx], now = new Date(), st = flightState(f, now);
-  var o = AIRPORTS[f.from], d = AIRPORTS[f.to];
+  var o = (AIRPORTS[f.from] || f.fromPos), d = (AIRPORTS[f.to] || f.toPos);
   if (!o || !d) { $('fmapTitle').innerHTML = esc(f.who) + ': no map for ' + esc(f.from) + '-' + esc(f.to); return; }
   if (!fmap.map) {
     fmap.map = L.map('fmapMap', { zoomControl: false, attributionControl: true, worldCopyJump: true });
