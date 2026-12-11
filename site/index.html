@@ -63,6 +63,10 @@
   .banner.severe { background: #46200F; color: #FFB08A; }
   .banner.extreme { background: #4A1020; color: #FF9DB0; }
   .banner.trash { background: #13301F; color: #8FE3B0; }
+  .banner.flight { background: #12263F; color: #A9D1FF; }
+  .banner.flight b { color: #FFFFFF; font-weight: 600; }
+  .banner .fbar { display: inline-block; vertical-align: middle; width: 7vw; height: 0.45vw; background: #24405F; border-radius: 0.3vw; margin: 0 0.8vw; overflow: hidden; }
+  .banner .fbar i { display: block; height: 100%; background: #6FB4FF; }
 
   /* Next games */
   .games { margin-top: 1.6vw; }
@@ -352,9 +356,55 @@ function renderBanners(now) {
     esc(tonight.join(' + ')) + '</div></div>';
   if (todayList.length) html += '<div class="banner trash"><span class="bi">&#128465;&#65039;</span><div>Pickup today: ' +
     esc(todayList.join(' + ')) + '</div></div>';
+  html = flightBanners(now) + html;
   if (state.html.banners !== html) { state.html.banners = html; $('banners').innerHTML = html; }
 }
 function cap(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
+/* ---------- family flights ---------- */
+var AIRPORTS = { FRA:[50.033,8.571], LUX:[49.626,6.211], HHN:[49.949,7.264], SCN:[49.215,7.110], STR:[48.690,9.222],
+  MUC:[48.354,11.786], DUS:[51.289,6.767], CGN:[50.866,7.143], BER:[52.366,13.503], ZRH:[47.458,8.548], AMS:[52.310,4.768],
+  CDG:[49.010,2.548], LHR:[51.470,-0.454], DFW:[32.897,-97.038], IAD:[38.953,-77.456], DCA:[38.852,-77.038], BWI:[39.177,-76.668],
+  JFK:[40.641,-73.778], EWR:[40.690,-74.174], BOS:[42.366,-71.010], ORD:[41.974,-87.907], ATL:[33.637,-84.428], CLT:[35.214,-80.943],
+  IAH:[29.990,-95.337], DEN:[39.856,-104.674], PHX:[33.435,-112.012], LAX:[33.942,-118.408], SFO:[37.621,-122.379], SEA:[47.450,-122.309],
+  MSP:[44.885,-93.222], DTW:[42.216,-83.355], PHL:[39.874,-75.243], MIA:[25.796,-80.287], MCO:[28.431,-81.308], TPA:[27.976,-82.533],
+  SAN:[32.734,-117.190], SAT:[29.534,-98.470], AUS:[30.197,-97.666], SLC:[40.789,-111.979], LAS:[36.084,-115.154] };
+function km(a, b) {
+  var R = 6371, r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
+  var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function durText(ms) {
+  var m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60);
+  return (h ? h + ' h ' : '') + (m % 60) + ' min';
+}
+function flightBanners(now) {
+  var fl = (state.data && state.data.flights) || [], html = '';
+  for (var i = 0; i < fl.length; i++) {
+    var f = fl[i], dep = parseWhen(f.depart, false), arr = parseWhen(f.arrive, false), status, eta = arr, pct = null;
+    if (now > new Date(arr.getTime() + 3 * 3600e3)) continue;
+    var dest = AIRPORTS[f.to], pos = f.pos, posAt = pos ? parseWhen(pos.at, false) : null;
+    var fresh = pos && posAt && (now - posAt) < 90 * 60000 && pos.alt !== 'ground' && pos.gs > 150;
+    if (fresh && dest) {
+      // Estimate from the last reported position: distance left at current speed, plus ~15 min to land
+      var leftKm = km([pos.lat, pos.lon], dest);
+      eta = new Date(posAt.getTime() + leftKm / (pos.gs * 1.852) * 3600e3 + 15 * 60000);
+      var orig = AIRPORTS[f.from];
+      if (orig) pct = Math.max(0, Math.min(1, 1 - leftKm / km(orig, dest)));
+      status = 'In the air &middot; lands ~<b>' + fmtTime(eta) + '</b>';
+    } else if (now < dep) {
+      status = 'Departs ' + cap(dayWord(dep, now)) + fmtTime(dep) + ' &middot; lands ' + dayWord(arr, now) + '<b>' + fmtTime(arr) + '</b>';
+    } else if (now < arr) {
+      pct = (now - dep) / (arr - dep);
+      status = 'In the air &middot; due <b>' + fmtTime(arr) + '</b>';
+    } else {
+      status = 'Landed &middot; due ' + fmtTime(arr);
+    }
+    var bar = pct != null ? '<span class="fbar"><i style="width:' + Math.round(pct * 100) + '%"></i></span>' : ' &middot; ';
+    html += '<div class="banner flight"><span class="bi">&#9992;&#65039;</span><div><b>' + esc(f.who) + '</b> ' +
+      esc(f.from) + bar + esc(f.to) + ' <small>' + status + '</small></div></div>';
+  }
+  return html;
+}
 function dayWord(d, now) {
   var diff = Math.round((startOfDay(d) - startOfDay(now)) / 864e5);
   if (diff === 0) return '';

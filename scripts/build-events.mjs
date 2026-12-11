@@ -366,6 +366,34 @@ try {
   alerts = (previous && previous.alerts) || [];
 }
 
+// ---------- family flights (positions from adsb.lol, a free community ADS-B feed) ----------
+const AIRLINE_ICAO = { AA:'AAL', UA:'UAL', DL:'DAL', LH:'DLH', LG:'LGL', LX:'SWR', OS:'AUA', SN:'BEL', EW:'EWG',
+  BA:'BAW', AF:'AFR', KL:'KLM', TP:'TAP', IB:'IBE', FR:'RYR', U2:'EZY', DE:'CFG', '4Y':'OCN', AC:'ACA', TK:'THY',
+  EK:'UAE', QR:'QTR', SK:'SAS', AY:'FIN', LO:'LOT', AZ:'ITY', EI:'EIN', WN:'SWA', AS:'ASA', B6:'JBU' };
+let flightsOut = [];
+try {
+  const fcfg = JSON.parse(await fs.readFile(process.env.FLIGHTS_PATH || 'config/flights.json', 'utf8'));
+  const prevFlights = Object.fromEntries(((previous && previous.flights) || []).map(f => [f.flight + '|' + f.depart, f]));
+  for (const f of fcfg.flights || []) {
+    const dep = new Date(f.depart), arr = new Date(f.arrive);
+    if (now < new Date(dep.getTime() - 24 * 3600e3) || now > new Date(arr.getTime() + 3 * 3600e3)) continue;
+    const m = /^([A-Z0-9]{2})\s*0*(\d{1,4})$/i.exec(f.flight.trim());
+    const callsign = f.callsign || (m && AIRLINE_ICAO[m[1].toUpperCase()] ? AIRLINE_ICAO[m[1].toUpperCase()] + m[2] : null);
+    const out = { who: f.who, flight: f.flight, from: f.from, to: f.to, depart: dep.toISOString(), arrive: arr.toISOString() };
+    const prev = prevFlights[f.flight + '|' + out.depart];
+    if (prev && prev.pos) out.pos = prev.pos;
+    if (callsign && now > new Date(dep.getTime() - 2 * 3600e3)) {
+      try {
+        const r = await getJSON('https://api.adsb.lol/v2/callsign/' + callsign);
+        const ac = (r.ac || []).find(a => a.lat != null);
+        if (ac) out.pos = { lat: ac.lat, lon: ac.lon, gs: ac.gs, alt: ac.alt_baro, at: new Date((r.now || Date.now()) - (ac.seen_pos || 0) * 1000).toISOString() };
+      } catch (err) { console.log('FAIL flight ' + f.flight + ': ' + err.message); }
+    }
+    flightsOut.push(out);
+  }
+  console.log(`OK   Flights: ${flightsOut.length} active`);
+} catch (err) { console.log('SKIP Flights: ' + err.message); }
+
 // ---------- calendar colors ----------
 const FALLBACK = ['#1BADF8', '#63DA38', '#FF9500', '#CC73E1', '#FF2968', '#A2845E', '#FFCC00', '#5856D6'];
 const prevCals = {};
@@ -385,6 +413,7 @@ const output = {
   calendars: calendarsOut.concat(extraCalendars),
   people: people.map(({ id, name, color }) => ({ id, name, color })),
   alerts,
+  flights: flightsOut,
   errors,
   events: merged,
   travelCache: cache

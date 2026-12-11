@@ -1,0 +1,13 @@
+{
+  "note": "Flights to show on the wall. Times are local at each airport, with the UTC offset. A flight shows from 24 h before departure until 3 h after landing. Old flights can stay; they simply stop showing.",
+  "flights": [
+    {
+      "who": "Tom & Linda",
+      "flight": "AA 70",
+      "from": "DFW",
+      "to": "FRA",
+      "depart": "2026-12-11T14:45:00-06:00",
+      "arrive": "2026-12-12T07:15:00+01:00"
+    }
+  ]
+}
