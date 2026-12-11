@@ -430,7 +430,13 @@ try {
   const fcfg = JSON.parse(await fs.readFile(process.env.FLIGHTS_PATH || 'config/flights.json', 'utf8'));
   const prevFlights = Object.fromEntries(((previous && previous.flights) || []).map(f => [f.flight + '|' + f.depart, f]));
   const nameOf = id => (people.find(p => p.id === id) || {}).name || 'Family';
-  const candidates = (fcfg.flights || []).map(f => Object.assign({ source: 'list' }, f));
+  // Private list from the FLIGHTS_JSON repo secret (kept out of the public repo; only shown in its 24 h window)
+  let privateFlights = [];
+  if (process.env.FLIGHTS_JSON) {
+    try { const pj = JSON.parse(process.env.FLIGHTS_JSON); privateFlights = Array.isArray(pj) ? pj : (pj.flights || []); }
+    catch (err) { console.log('FAIL FLIGHTS_JSON secret: ' + err.message); }
+  }
+  const candidates = (fcfg.flights || []).concat(privateFlights).map(f => Object.assign({ source: 'list' }, f, { ref: undefined }));
   // Flights written into calendar events, e.g. "✈ LH 418 FRA–IAD" (start = departure, end = arrival)
   for (const ev of merged) {
     if (ev.private || ev.allDay || !ev.end || ev.sport || ev.trash) continue;

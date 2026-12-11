@@ -33,6 +33,7 @@ jobs:
       - run: node scripts/build-events.mjs
         env:
           FLIGHTAWARE_API_KEY: ${{ secrets.FLIGHTAWARE_API_KEY }}
+          FLIGHTS_JSON: ${{ secrets.FLIGHTS_JSON }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
