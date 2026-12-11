@@ -70,7 +70,8 @@
   .banner .fbar i { display: block; height: 100%; background: #6FB4FF; }
 
   /* Next games */
-  .games { margin-top: 1.6vw; }
+  .games { margin-top: auto; padding-top: 1.2vw; -webkit-flex-shrink: 0; flex-shrink: 0; }
+  .games .game:last-child { margin-bottom: 0; }
   .game {
     display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
     background: #161D2A; border-radius: 0.9vw; padding: 0.7vw 1vw; margin-bottom: 0.6vw;
@@ -126,7 +127,7 @@
   }
   /* Today takes only the room it needs (up to ~55%); Tomorrow gets the rest */
   .section.today { -webkit-flex: 0 1 auto; flex: 0 1 auto; max-height: 55%; }
-  .section.tomorrow { -webkit-flex: 1 1 auto; flex: 1 1 auto; margin-top: 1.4vw; }
+  .section.tomorrow { -webkit-flex: 0 1 auto; flex: 0 1 auto; margin-top: 1.4vw; }
   /* Swipe to scroll; snaps back to "now" after 2 minutes untouched */
   .scroller {
     position: relative; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0;
@@ -167,12 +168,15 @@
   .more { font-size: 1.31vw; color: #6E7A8E; padding-left: 0.4vw; }
 
   /* Countdowns + legend */
-  .countdowns { display: -webkit-flex; display: flex; margin-top: 1.2vw; -webkit-flex-shrink: 0; flex-shrink: 0; }
+  .countdowns { display: block; margin-top: 1.6vw; -webkit-flex-shrink: 0; flex-shrink: 0; }
   .cd {
-    -webkit-flex: 1 1 0; flex: 1 1 0; min-width: 0;
-    background: #161D2A; border-radius: 0.9vw; padding: 0.8vw 1.1vw; margin-right: 0.7vw;
+    display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+    background: #161D2A; border-radius: 0.9vw; padding: 0.6vw 1.1vw; margin-bottom: 0.6vw;
+    border-left: 0.5vw solid #8A96A8;
   }
-  .cd:last-child { margin-right: 0; }
+  .cd:last-child { margin-bottom: 0; }
+  .cd .n { -webkit-flex: 0 0 7.5vw; flex: 0 0 7.5vw; white-space: nowrap; }
+  .cd .what { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; margin-top: 0 !important; }
   .cd .n { font-size: 3.13vw; font-weight: 300; line-height: 1.05; }
   .cd .n small { font-size: 1.46vw; color: #8C97AA; font-weight: 400; margin-left: 0.3vw; }
   .cd .what { font-size: 1.57vw; color: #A9B3C4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0.2vw; }
@@ -204,7 +208,7 @@
     <div class="wx-now" id="wxNow"></div>
     <div class="hourly" id="hourly"></div>
     <div class="daily" id="daily"></div>
-    <div class="games" id="games"></div>
+    <div class="countdowns" id="countdowns"></div>
     <div class="status" id="status"></div>
   </div>
   <div class="right">
@@ -215,7 +219,7 @@
     <div class="section tomorrow"><h2 id="tomorrowHead">Tomorrow</h2>
       <div class="scroller" id="tomorrowScroll"><ul class="events" id="tomorrow"></ul></div>
       <div class="fade" id="tomorrowFade"><span class="hint">more &darr;</span></div></div>
-    <div class="countdowns" id="countdowns"></div>
+    <div class="games" id="games"></div>
     <div class="legend" id="legend"></div>
   </div>
 </div>
@@ -650,7 +654,7 @@ function renderCountdowns(now, pm) {
     if (days === 1) { num = '1'; unit = 'day'; }
     else { num = '' + days; unit = 'days'; }
     var accent = e.boarding ? '#C08A5B' : eventColors(e, pm)[0];
-    items.push({ s: s, html: '<div class="cd" style="border-top:3px solid ' + accent + '">' +
+    items.push({ s: s, html: '<div class="cd" style="border-left-color:' + accent + '">' +
       '<div class="n">' + num + (unit ? '<small>' + unit + '</small>' : '') + '</div>' +
       '<div class="what">' + countdownIcon(e, s, en) + ' ' + esc(stripLeadEmoji(e.title)) + '</div></div>' });
   }
