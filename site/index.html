@@ -476,6 +476,7 @@ function gcPoints(a, b, n) {   // great-circle route
   var r = Math.PI / 180, out = [];
   var la1 = a[0] * r, lo1 = a[1] * r, la2 = b[0] * r, lo2 = b[1] * r;
   var d = 2 * Math.asin(Math.sqrt(Math.pow(Math.sin((la2 - la1) / 2), 2) + Math.cos(la1) * Math.cos(la2) * Math.pow(Math.sin((lo2 - lo1) / 2), 2)));
+  if (!(d > 1e-6)) return [[a[0], a[1]], [b[0], b[1]]];   // same point (plane at the gate): no arc to draw
   for (var i = 0; i <= n; i++) {
     var f = i / n, A = Math.sin((1 - f) * d) / Math.sin(d), B = Math.sin(f * d) / Math.sin(d);
     var x = A * Math.cos(la1) * Math.cos(lo1) + B * Math.cos(la2) * Math.cos(lo2);
@@ -542,12 +543,15 @@ function drawFlightMap(idx) {
   else sub = 'Landed ' + fmtTime(st.eta);
   var chip = st.chip ? '<span class="chip ' + st.chip[0] + '">' + st.chip[1] + '</span>' : '';
   $('fmapTitle').innerHTML = esc(f.who) + ' &middot; ' + esc(f.flight) + ' ' + esc(f.from) + ' &rarr; ' + esc(f.to) + chip +
-    '<small>' + sub + ' &middot; lands ' + fmtTime(st.eta) + '</small>';
+    '<small>' + sub + (st.phase === 'landed' ? '' : ' &middot; lands ' + fmtTime(st.eta)) + '</small>';
 }
 function openFlightMap(idx) {
   $('fmap').style.display = 'block';
   $('fmapTitle').innerHTML = 'Loading map&hellip;';
-  loadLeaflet(function () { drawFlightMap(idx); });
+  loadLeaflet(function () {
+    try { drawFlightMap(idx); }
+    catch (err) { $('fmapTitle').innerHTML = 'Map error: ' + esc(String(err && err.message || err)); }
+  });
   clearTimeout(fmap.timer);
   fmap.timer = setTimeout(closeFlightMap, 3 * 60000);   // back to the calendar on its own
 }
