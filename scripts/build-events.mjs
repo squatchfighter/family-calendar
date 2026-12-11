@@ -242,7 +242,8 @@ try {
       badgeUs: rhs.abbr, badgeUsColor: rhs.color, location: '' };
     for (const g of season.games || []) {
       const ev = { ...base, title: rhs.short + (g.home ? ' vs ' : ' at ') + g.opp, away: !g.home,
-        badgeThem: (rhs.opponents || {})[g.opp] || g.opp.slice(0, 3).toUpperCase() };
+        badgeThem: (rhs.opponents || {})[g.opp] || g.opp.slice(0, 3).toUpperCase(),
+        logoUs: rhs.logo || null, logoThem: (rhs.logos || {})[g.opp] || null };
       if (g.time) {
         const st = new Date(`${g.date}T${g.time}:00`);
         ev.allDay = false; ev.start = st.toISOString(); ev.end = new Date(st.getTime() + 2 * 3600e3).toISOString();
@@ -251,7 +252,7 @@ try {
       all.push(ev); n++;
     }
     for (const t of season.events || []) {
-      const ev = { ...base, title: rhs.short + ': ' + t.title, allDay: true, start: t.start, end: addDay(t.end || t.start, 1) };
+      const ev = { ...base, title: rhs.short + ': ' + t.title, allDay: true, start: t.start, end: addDay(t.end || t.start, 1), logoUs: rhs.logo || null };
       if (new Date(ev.end) < rangeStart || new Date(ev.start) > rangeEnd) continue;
       all.push(ev); n++;
     }

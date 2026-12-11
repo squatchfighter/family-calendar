@@ -4,27 +4,99 @@
   "short": "Royals",
   "abbr": "RHS",
   "color": "#C8102E",
-  "opponents": { "Wiesbaden": "WHS", "Lakenheath": "LHS", "Stuttgart": "SHS", "SHAPE": "SHP", "Kaiserslautern": "KHS", "Vilseck": "VHS", "BFA": "BFA", "Black Forest Academy": "BFA", "Spangdahlem": "SPG", "Baumholder": "BHS", "AFNORTH": "AFN", "Hohenfels": "HHS", "Ansbach": "AHS", "Aviano": "AVI", "Vicenza": "VIC", "Naples": "NAP", "Rota": "ROT" },
+  "opponents": {
+    "Wiesbaden": "WHS",
+    "Lakenheath": "LHS",
+    "Stuttgart": "SHS",
+    "SHAPE": "SHP",
+    "Kaiserslautern": "KHS",
+    "Vilseck": "VHS",
+    "BFA": "BFA",
+    "Black Forest Academy": "BFA",
+    "Spangdahlem": "SPG",
+    "Baumholder": "BHS",
+    "AFNORTH": "AFN",
+    "Hohenfels": "HHS",
+    "Ansbach": "AHS",
+    "Aviano": "AVI",
+    "Vicenza": "VIC",
+    "Naples": "NAP",
+    "Rota": "ROT"
+  },
   "seasons": [
     {
       "sport": "Girls basketball",
       "icon": "🏀",
       "source": "https://www.stripes.com/schedules-europe/2026-11-18/2026-27-dodea-europe-basketball-schedule-23504145.html",
       "games": [
-        { "date": "2026-12-11", "opp": "Wiesbaden", "home": true },
-        { "date": "2026-12-12", "opp": "Wiesbaden", "home": true },
-        { "date": "2027-01-12", "opp": "Wiesbaden", "home": false },
-        { "date": "2027-01-15", "opp": "Lakenheath", "home": true },
-        { "date": "2027-01-16", "opp": "Lakenheath", "home": true },
-        { "date": "2027-01-22", "opp": "Stuttgart", "home": true },
-        { "date": "2027-01-23", "opp": "Stuttgart", "home": true },
-        { "date": "2027-01-29", "opp": "SHAPE", "home": false },
-        { "date": "2027-01-30", "opp": "SHAPE", "home": false },
-        { "date": "2027-02-05", "opp": "Kaiserslautern", "home": false }
+        {
+          "date": "2026-12-11",
+          "opp": "Wiesbaden",
+          "home": true
+        },
+        {
+          "date": "2026-12-12",
+          "opp": "Wiesbaden",
+          "home": true
+        },
+        {
+          "date": "2027-01-12",
+          "opp": "Wiesbaden",
+          "home": false
+        },
+        {
+          "date": "2027-01-15",
+          "opp": "Lakenheath",
+          "home": true
+        },
+        {
+          "date": "2027-01-16",
+          "opp": "Lakenheath",
+          "home": true
+        },
+        {
+          "date": "2027-01-22",
+          "opp": "Stuttgart",
+          "home": true
+        },
+        {
+          "date": "2027-01-23",
+          "opp": "Stuttgart",
+          "home": true
+        },
+        {
+          "date": "2027-01-29",
+          "opp": "SHAPE",
+          "home": false
+        },
+        {
+          "date": "2027-01-30",
+          "opp": "SHAPE",
+          "home": false
+        },
+        {
+          "date": "2027-02-05",
+          "opp": "Kaiserslautern",
+          "home": false
+        }
       ],
       "events": [
-        { "start": "2027-02-10", "end": "2027-02-13", "title": "Euros at Wiesbaden" }
+        {
+          "start": "2027-02-10",
+          "end": "2027-02-13",
+          "title": "Euros at Wiesbaden"
+        }
       ]
     }
-  ]
+  ],
+  "logo": "logos/ramstein.png",
+  "logos": {
+    "Wiesbaden": "logos/wiesbaden.png",
+    "Lakenheath": "logos/lakenheath.png",
+    "Stuttgart": "logos/stuttgart.png",
+    "SHAPE": "logos/shape.png",
+    "Kaiserslautern": "logos/kaiserslautern.png",
+    "Vilseck": "logos/vilseck.png"
+  },
+  "logoNote": "School mascot images from each school's dodea.edu site, shrunk to 128px and stored in site/logos/. Schools without a logo file show a text badge."
 }

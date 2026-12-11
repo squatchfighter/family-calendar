@@ -445,13 +445,15 @@ function renderGames(now) {
     }
     var tv = g.e.location.split(' \u00b7 ');
     var badge;
-    if (g.e.badgeUs) {
+    if (g.e.badgeUs && !g.e.logoUs) {
       // School teams: text badges (no logo feed for DoDEA schools)
       badge = '<span class="logos"><span class="txt" style="background:' + esc(g.e.badgeUsColor || '#C8102E') + '">' + esc(g.e.badgeUs) + '</span>' +
         (g.e.badgeThem ? '<span class="vs">' + (g.e.away ? 'at' : 'vs') + '</span><span class="txt" style="background:#3A4558">' + esc(g.e.badgeThem) + '</span>' : '') + '</span>';
     } else if (g.e.logoUs) {
-      var themHtml = g.e.logoThem ? '<img src="' + esc(g.e.logoThem) + '" alt="">' : '<span class="tbd">TBD</span>';
-      badge = '<span class="logos"><img src="' + esc(g.e.logoUs) + '" alt=""><span class="vs">' + (g.e.away ? 'at' : 'vs') + '</span>' + themHtml + '</span>';
+      var themHtml = g.e.logoThem ? '<img src="' + esc(g.e.logoThem) + '" alt="">'
+        : g.e.badgeThem ? '<span class="txt" style="background:#3A4558">' + esc(g.e.badgeThem) + '</span>'
+        : (g.e.sportName ? '' : '<span class="tbd">TBD</span>');
+      badge = '<span class="logos"><img src="' + esc(g.e.logoUs) + '" alt="">' + (themHtml ? '<span class="vs">' + (g.e.away ? 'at' : 'vs') + '</span>' + themHtml : '') + '</span>';
     } else badge = '<span class="gi">' + g.e.sport + '</span>';
     html += '<div class="game" style="border-left-color:' + (cm[order[i]] || '#8A96A8') + '">' + badge + '<div>' +
       '<div class="gt">' + esc(g.e.title) + '</div><div class="gw">' + (g.e.sportName ? g.e.sport + ' ' + esc(g.e.sportName) + ' &middot; ' : '') + (live ? '<b style="color:#FF7A6B">' + when + '</b>' : esc(when)) +
