@@ -420,9 +420,47 @@ try {
         if (ac) out.pos = { lat: ac.lat, lon: ac.lon, gs: ac.gs, alt: ac.alt_baro, at: new Date((r.now || Date.now()) - (ac.seen_pos || 0) * 1000).toISOString() };
       } catch (err) { console.log('FAIL flight ' + f.flight + ': ' + err.message); }
     }
+    // Status and estimated times from FlightAware AeroAPI (optional; needs FLIGHTAWARE_API_KEY secret)
+    const faKey = process.env.FLIGHTAWARE_API_KEY;
+    if (faKey && callsign) {
+      try {
+        const q = new URLSearchParams({ ident_type: 'designator',
+          start: new Date(dep.getTime() - 12 * 3600e3).toISOString().slice(0, 19) + 'Z',
+          end: new Date(dep.getTime() + 12 * 3600e3).toISOString().slice(0, 19) + 'Z' });
+        const r = await fetch(`https://aeroapi.flightaware.com/aeroapi/flights/${callsign}?${q}`, { headers: { 'x-apikey': faKey } });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const fj = await r.json();
+        // the leg whose scheduled departure is closest to ours
+        const leg = (fj.flights || []).filter(x => x.scheduled_out || x.scheduled_off)
+          .sort((a, b) => Math.abs(new Date(a.scheduled_out || a.scheduled_off) - dep) - Math.abs(new Date(b.scheduled_out || b.scheduled_off) - dep))[0];
+        if (leg) {
+          out.fa = {
+            status: leg.status || '', cancelled: !!leg.cancelled, diverted: !!leg.diverted,
+            estOut: leg.actual_out || leg.estimated_out || leg.scheduled_out || null,
+            departed: !!(leg.actual_out || leg.actual_off),
+            estIn: leg.actual_in || leg.estimated_in || leg.estimated_on || leg.scheduled_in || null,
+            landed: !!(leg.actual_in || leg.actual_on),
+            depDelayMin: Math.round((leg.departure_delay || 0) / 60),
+            arrDelayMin: Math.round((leg.arrival_delay || 0) / 60),
+            gateOrigin: leg.gate_origin || null, gateDest: leg.gate_destination || null,
+            terminalDest: leg.terminal_destination || null, baggage: leg.baggage_claim || null,
+            progress: leg.progress_percent != null ? leg.progress_percent : null,
+            at: now.toISOString()
+          };
+          // FlightAware also tracks over the ocean; use its position while en route
+          if (out.fa.departed && !out.fa.landed && leg.fa_flight_id) {
+            const pr = await fetch(`https://aeroapi.flightaware.com/aeroapi/flights/${encodeURIComponent(leg.fa_flight_id)}/position`, { headers: { 'x-apikey': faKey } });
+            if (pr.ok) {
+              const pj = await pr.json(); const lp = pj.last_position;
+              if (lp && lp.latitude != null) out.pos = { lat: lp.latitude, lon: lp.longitude, gs: lp.groundspeed, alt: (lp.altitude || 0) * 100, heading: lp.heading, at: lp.timestamp, src: 'FlightAware' };
+            }
+          }
+        }
+      } catch (err) { console.log('FAIL FlightAware ' + f.flight + ': ' + err.message); if (prev && prev.fa) out.fa = prev.fa; }
+    } else if (prev && prev.fa) out.fa = prev.fa;
     flightsOut.push(out);
   }
-  console.log(`OK   Flights: ${flightsOut.length} active`);
+  console.log(`OK   Flights: ${flightsOut.length} active` + (process.env.FLIGHTAWARE_API_KEY ? ' (with FlightAware status)' : ''));
 } catch (err) { console.log('SKIP Flights: ' + err.message); }
 
 // ---------- calendar colors ----------
