@@ -230,6 +230,36 @@ for (const team of cfg.sports || []) {
   }
 }
 
+// ---------- Ramstein High varsity (hand-entered schedule) ----------
+let rhsName = null;
+try {
+  const rhs = JSON.parse(await fs.readFile(process.env.RHS_PATH || 'config/rhs.json', 'utf8'));
+  rhsName = rhs.team;
+  const addDay = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
+  let n = 0;
+  for (const season of rhs.seasons || []) {
+    const base = { calendars: [rhs.team], people: ['family'], trip: false, sport: season.icon || '🏟', sportName: season.sport,
+      badgeUs: rhs.abbr, badgeUsColor: rhs.color, location: '' };
+    for (const g of season.games || []) {
+      const ev = { ...base, title: rhs.short + (g.home ? ' vs ' : ' at ') + g.opp, away: !g.home,
+        badgeThem: (rhs.opponents || {})[g.opp] || g.opp.slice(0, 3).toUpperCase() };
+      if (g.time) {
+        const st = new Date(`${g.date}T${g.time}:00`);
+        ev.allDay = false; ev.start = st.toISOString(); ev.end = new Date(st.getTime() + 2 * 3600e3).toISOString();
+      } else { ev.allDay = true; ev.start = g.date; ev.end = addDay(g.date, 1); }
+      if (new Date(ev.end) < rangeStart || new Date(ev.start) > rangeEnd) continue;
+      all.push(ev); n++;
+    }
+    for (const t of season.events || []) {
+      const ev = { ...base, title: rhs.short + ': ' + t.title, allDay: true, start: t.start, end: addDay(t.end || t.start, 1) };
+      if (new Date(ev.end) < rangeStart || new Date(ev.start) > rangeEnd) continue;
+      all.push(ev); n++;
+    }
+  }
+  extraCalendars.push({ name: rhs.team, color: rhs.color });
+  console.log(`OK   ${rhs.team}: ${n} games/events`);
+} catch (err) { console.log('SKIP Ramstein High: ' + err.message); }
+
 // ---------- merge duplicates across calendars ----------
 all.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
 const merged = [];
@@ -408,7 +438,7 @@ for (const c of calendarsOut) {
 }
 
 const output = {
-  teamPriority: (cfg.sports || []).map(t => t.name),
+  teamPriority: (rhsName ? [rhsName] : []).concat((cfg.sports || []).map(t => t.name)),
   generated: now.toISOString(),
   calendars: calendarsOut.concat(extraCalendars),
   people: people.map(({ id, name, color }) => ({ id, name, color })),

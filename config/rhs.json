@@ -1,0 +1,30 @@
+{
+  "note": "Ramstein High School varsity schedule, entered by hand each season from the Stars and Stripes DoDEA-Europe schedules (stripes.com/schedules-europe). Sports we follow: girls soccer, track and field, girls basketball, football, cross country. 'time' is optional (24h, local); without it the game shows the date only.",
+  "team": "Ramstein Royals",
+  "short": "Royals",
+  "abbr": "RHS",
+  "color": "#C8102E",
+  "opponents": { "Wiesbaden": "WHS", "Lakenheath": "LHS", "Stuttgart": "SHS", "SHAPE": "SHP", "Kaiserslautern": "KHS", "Vilseck": "VHS", "BFA": "BFA", "Black Forest Academy": "BFA", "Spangdahlem": "SPG", "Baumholder": "BHS", "AFNORTH": "AFN", "Hohenfels": "HHS", "Ansbach": "AHS", "Aviano": "AVI", "Vicenza": "VIC", "Naples": "NAP", "Rota": "ROT" },
+  "seasons": [
+    {
+      "sport": "Girls basketball",
+      "icon": "🏀",
+      "source": "https://www.stripes.com/schedules-europe/2026-11-18/2026-27-dodea-europe-basketball-schedule-23504145.html",
+      "games": [
+        { "date": "2026-12-11", "opp": "Wiesbaden", "home": true },
+        { "date": "2026-12-12", "opp": "Wiesbaden", "home": true },
+        { "date": "2027-01-12", "opp": "Wiesbaden", "home": false },
+        { "date": "2027-01-15", "opp": "Lakenheath", "home": true },
+        { "date": "2027-01-16", "opp": "Lakenheath", "home": true },
+        { "date": "2027-01-22", "opp": "Stuttgart", "home": true },
+        { "date": "2027-01-23", "opp": "Stuttgart", "home": true },
+        { "date": "2027-01-29", "opp": "SHAPE", "home": false },
+        { "date": "2027-01-30", "opp": "SHAPE", "home": false },
+        { "date": "2027-02-05", "opp": "Kaiserslautern", "home": false }
+      ],
+      "events": [
+        { "start": "2027-02-10", "end": "2027-02-13", "title": "Euros at Wiesbaden" }
+      ]
+    }
+  ]
+}

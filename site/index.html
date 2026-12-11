@@ -65,6 +65,7 @@
   .banner.trash { background: #13301F; color: #8FE3B0; }
   .banner.flight { background: #12263F; color: #A9D1FF; }
   .banner.flight b { color: #FFFFFF; font-weight: 600; }
+  .banner.flight small { font-size: 1.35vw; }
   .banner .fbar { display: inline-block; vertical-align: middle; width: 7vw; height: 0.45vw; background: #24405F; border-radius: 0.3vw; margin: 0 0.8vw; overflow: hidden; }
   .banner .fbar i { display: block; height: 100%; background: #6FB4FF; }
 
@@ -79,6 +80,7 @@
   .game .logos { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-right: 1.1vw; -webkit-flex-shrink: 0; flex-shrink: 0; }
   .game .logos img { width: 3.23vw; height: 3.23vw; -o-object-fit: contain; object-fit: contain; background: #F2F4F7; border-radius: 50%; padding: 0.45vw; box-sizing: border-box; }
   .game .logos .tbd { width: 3.23vw; height: 3.23vw; line-height: 3.23vw; text-align: center; border-radius: 50%; background: #2A3344; color: #8C97AA; font-size: 1.15vw; font-weight: 700; }
+  .game .logos .txt { width: 3.23vw; height: 3.23vw; line-height: 3.23vw; text-align: center; border-radius: 50%; color: #FFFFFF; font-size: 1.05vw; font-weight: 800; letter-spacing: 0.02em; }
   .game .logos .vs { font-size: 1.15vw; color: #6E7A8E; margin: 0 0.5vw; text-transform: uppercase; font-weight: 600; }
   .game .gt { font-size: 1.94vw; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .game .gw { font-size: 1.51vw; color: #8C97AA; margin-top: 0.1vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -392,7 +394,8 @@ function flightBanners(now) {
       if (orig) pct = Math.max(0, Math.min(1, 1 - leftKm / km(orig, dest)));
       status = 'In the air &middot; lands ~<b>' + fmtTime(eta) + '</b>';
     } else if (now < dep) {
-      status = 'Departs ' + cap(dayWord(dep, now)) + fmtTime(dep) + ' &middot; lands ' + dayWord(arr, now) + '<b>' + fmtTime(arr) + '</b>';
+      var shortDay = function (d) { return +startOfDay(d) === +startOfDay(now) ? '' : ' ' + DAYS[d.getDay()].substr(0, 3); };
+      status = 'Departs ' + fmtTime(dep) + shortDay(dep) + ' &middot; lands <b>' + fmtTime(arr) + shortDay(arr) + '</b>';
     } else if (now < arr) {
       pct = (now - dep) / (arr - dep);
       status = 'In the air &middot; due <b>' + fmtTime(arr) + '</b>';
@@ -442,12 +445,16 @@ function renderGames(now) {
     }
     var tv = g.e.location.split(' \u00b7 ');
     var badge;
-    if (g.e.logoUs) {
+    if (g.e.badgeUs) {
+      // School teams: text badges (no logo feed for DoDEA schools)
+      badge = '<span class="logos"><span class="txt" style="background:' + esc(g.e.badgeUsColor || '#C8102E') + '">' + esc(g.e.badgeUs) + '</span>' +
+        (g.e.badgeThem ? '<span class="vs">' + (g.e.away ? 'at' : 'vs') + '</span><span class="txt" style="background:#3A4558">' + esc(g.e.badgeThem) + '</span>' : '') + '</span>';
+    } else if (g.e.logoUs) {
       var themHtml = g.e.logoThem ? '<img src="' + esc(g.e.logoThem) + '" alt="">' : '<span class="tbd">TBD</span>';
       badge = '<span class="logos"><img src="' + esc(g.e.logoUs) + '" alt=""><span class="vs">' + (g.e.away ? 'at' : 'vs') + '</span>' + themHtml + '</span>';
     } else badge = '<span class="gi">' + g.e.sport + '</span>';
     html += '<div class="game" style="border-left-color:' + (cm[order[i]] || '#8A96A8') + '">' + badge + '<div>' +
-      '<div class="gt">' + esc(g.e.title) + '</div><div class="gw">' + (live ? '<b style="color:#FF7A6B">' + when + '</b>' : esc(when)) +
+      '<div class="gt">' + esc(g.e.title) + '</div><div class="gw">' + (g.e.sportName ? g.e.sport + ' ' + esc(g.e.sportName) + ' &middot; ' : '') + (live ? '<b style="color:#FF7A6B">' + when + '</b>' : esc(when)) +
       (tv.length > 1 ? ' &middot; ' + esc(tv[tv.length - 1]) : '') + '</div></div></div>';
   }
   if (state.html.games !== html) { state.html.games = html; $('games').innerHTML = html; }
