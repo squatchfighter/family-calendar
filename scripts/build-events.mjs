@@ -456,6 +456,8 @@ try {
     try { const pj = JSON.parse(process.env.FLIGHTS_JSON); privateFlights = Array.isArray(pj) ? pj : (pj.flights || []); }
     catch (err) { console.log('FAIL FLIGHTS_JSON secret: ' + err.message); }
   }
+  // Free usage check every run when a key is set: confirms the key works and shows this month's spend in the log
+  if (process.env.FLIGHTAWARE_API_KEY) await faBudgetOk(process.env.FLIGHTAWARE_API_KEY);
   const candidates = (fcfg.flights || []).concat(privateFlights).map(f => Object.assign({ source: 'list' }, f, { ref: undefined }));
   // Flights written into calendar events, e.g. "✈ LH 418 FRA–IAD" (start = departure, end = arrival)
   for (const ev of merged) {
