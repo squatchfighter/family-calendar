@@ -180,9 +180,26 @@ for (const team of cfg.sports || []) {
         const t = (await getJSON(team.info)).team || {};
         if (team.showRank && t.rank >= 1 && t.rank <= 25) ourRank = t.rank;
         const tot = ((t.record && t.record.items) || []).find(x => x.type === 'total') || ((t.record && t.record.items) || [])[0];
-        if (team.showRecord && tot && tot.summary) ourRecord = tot.summary;
-      } catch (err) { console.log(`WARN ${team.name} rank/record: ${err.message}`); }
+        const parts = [];
+        // Soccer: league position ("3rd") and W-D-L; college: W-L
+        if (team.showStanding && t.standingSummary) { const m = /^(\d+(?:st|nd|rd|th))/.exec(t.standingSummary); if (m) parts.push(m[1]); }
+        if (team.showRecord && tot && tot.summary) {
+          if (team.recordStyle === 'wdl') { const [w, d, l] = tot.summary.split('-'); parts.push(`${w}W ${d}D ${l}L`); }
+          else parts.push(tot.summary);
+        }
+        if (parts.length) ourRecord = parts.join(' · ');
+      } catch (err) { console.log(`WARN ${team.name} record: ${err.message}`); }
     }
+    // Current poll (AP for basketball; the Playoff Committee ranking for football in season)
+    if (team.showRank && team.rankings) {
+      try {
+        const rk = await getJSON(team.rankings);
+        const poll = (rk.rankings || [])[0];
+        const hit = poll && poll.ranks.find(x => String(x.team.id) === String(team.espnId));
+        ourRank = hit && hit.current >= 1 && hit.current <= 25 ? hit.current : null;
+      } catch (err) { console.log(`WARN ${team.name} rankings: ${err.message}`); }
+    }
+    if (ourRank || ourRecord) console.log(`OK   ${team.name}: ${ourRank ? '#' + ourRank + ' ' : ''}${ourRecord || ''}`);
     const rankOf = comp => { const r = comp && comp.curatedRank && comp.curatedRank.current; return r >= 1 && r <= 25 ? r : null; };
     for (const url of team.schedules) {
       let d;

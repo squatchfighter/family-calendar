@@ -117,7 +117,11 @@
       "schedules": [
         "https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams/87/schedule?seasontype=2",
         "https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams/87/schedule?seasontype=3"
-      ]
+      ],
+      "info": "https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams/87",
+      "rankings": "https://site.api.espn.com/apis/site/v2/sports/football/college-football/rankings",
+      "showRank": true,
+      "showRecord": true
     },
     {
       "name": "Marquette",
@@ -132,7 +136,8 @@
       "schedules": [
         "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams/269/schedule?seasontype=2",
         "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams/269/schedule?seasontype=3"
-      ]
+      ],
+      "rankings": "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/rankings"
     },
     {
       "name": "USWNT",
@@ -156,7 +161,11 @@
       "schedules": [
         "https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/130/schedule",
         "https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/130/schedule?fixture=true"
-      ]
+      ],
+      "info": "https://site.api.espn.com/apis/site/v2/sports/soccer/ger.2/teams/130",
+      "showStanding": true,
+      "showRecord": true,
+      "recordStyle": "wdl"
     }
   ],
   "privacy": {
