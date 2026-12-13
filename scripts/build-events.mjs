@@ -280,7 +280,7 @@ try {
     const base = { calendars: [rhs.team], people: ['family'], trip: false, sport: season.icon || '🏟', sportName: season.sport,
       badgeUs: rhs.abbr, badgeUsColor: rhs.color, location: '' };
     for (const g of season.games || []) {
-      const ev = { ...base, title: rhs.short + (g.home ? ' vs ' : ' at ') + g.opp, away: !g.home,
+      const ev = { ...base, title: rhs.short + (season.record ? ' (' + season.record + ')' : '') + (g.home ? ' vs ' : ' at ') + g.opp, away: !g.home,
         badgeThem: (rhs.opponents || {})[g.opp] || g.opp.slice(0, 3).toUpperCase(),
         logoUs: rhs.logo || null, logoThem: (rhs.logos || {})[g.opp] || null };
       if (g.time) {

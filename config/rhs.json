@@ -1,5 +1,5 @@
 {
-  "note": "Ramstein High School varsity schedule, entered by hand each season from the Stars and Stripes DoDEA-Europe schedules (stripes.com/schedules-europe). Sports we follow: girls soccer, track and field, girls basketball, football, cross country. 'time' is optional (24h, local); without it the game shows the date only.",
+  "note": "Ramstein High School varsity schedule, entered by hand each season from the Stars and Stripes DoDEA-Europe schedules (stripes.com/schedules-europe). Sports we follow: girls soccer, track and field, girls basketball, football, cross country. 'time' is optional (24h, local); without it the game shows the date only. 'record' (W-L) and 'recordThrough' are updated weekly by the 'Ramstein record update' scheduled task from the Stripes standings.",
   "team": "Ramstein Royals",
   "short": "Royals",
   "abbr": "RHS",
@@ -86,7 +86,9 @@
           "end": "2027-02-13",
           "title": "Euros at Wiesbaden"
         }
-      ]
+      ],
+      "record": "4-0",
+      "recordThrough": "2026-12-10"
     }
   ],
   "logo": "logos/ramstein.png",
