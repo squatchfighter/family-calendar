@@ -204,6 +204,22 @@
   #cal .agenda h3 span { display: block; font-size: 1.5vw; font-weight: 500; color: #6E7A8E; margin-top: 0.2vw; }
   #cal .agenda .ev .title { font-size: 2.1vw; white-space: normal; }
   #cal .agenda .ev .time { width: 13vw; font-size: 1.7vw; }
+  #cal .seg { display: -webkit-flex; display: flex; background: #1E2A3D; border-radius: 1vw; margin-left: 0.8vw; overflow: hidden; }
+  #cal .seg span { font-size: 1.8vw; font-weight: 600; color: #8C97AA; padding: 0.7vw 1.5vw; }
+  #cal .seg span.on { background: #6FB4FF; color: #000; }
+  #cal.week .grid { -webkit-flex: 1 1 100%; flex: 1 1 100%; }
+  #cal.week .agenda { display: none; }
+  #cal .wview { display: -webkit-flex; display: flex; height: 100%; }
+  #cal .wcol { -webkit-flex: 1 1 0; flex: 1 1 0; min-width: 0; margin: 0 0.25vw; background: #0E131D; border-radius: 0.8vw; padding: 0.7vw 0.6vw;
+    overflow-y: auto; -webkit-overflow-scrolling: touch; box-sizing: border-box; }
+  #cal .wcol.today { background: #142034; box-shadow: inset 0 0 0 2px #3C5A85; }
+  #cal .wcol .wh { font-size: 1.3vw; font-weight: 700; color: #6E7A8E; text-transform: uppercase; letter-spacing: 0.06em; }
+  #cal .wcol .wh b { display: block; font-size: 2.6vw; color: #E8ECF2; letter-spacing: 0; margin: 0.1vw 0 0.6vw; }
+  #cal .wcol.today .wh b { color: #6FB4FF; }
+  #cal .wev { border-left: 0.4vw solid #888; padding: 0.35vw 0 0.35vw 0.55vw; margin-bottom: 0.6vw; background: #161E2B; border-radius: 0 0.4vw 0.4vw 0; }
+  #cal .wev .wt { font-size: 1.15vw; color: #8C97AA; font-weight: 600; }
+  #cal .wev .wn { font-size: 1.4vw; color: #E8ECF2; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; word-break: break-word; }
+  #cal .wcol .none { font-size: 1.2vw; color: #4F5A6D; }
   #cal .agenda .note { font-size: 1.5vw; color: #6E7A8E; margin-top: 1vw; }
   .tomorrow .ev .time, .tomorrow .ev .body { padding-top: 0.6vw; padding-bottom: 0.6vw; }
   .tomorrow .ev .title { font-size: 2.09vw; }
@@ -269,6 +285,7 @@
 </div>
 <div id="dim"></div>
 <div id="cal"><div class="chead"><div class="mt" id="calTitle"></div>
+  <span class="seg" id="calMode"><span data-mode="week">Week</span><span data-mode="month">Month</span></span>
   <span class="btn" id="calPrev">&lsaquo;</span><span class="btn" id="calNext">&rsaquo;</span>
   <span class="btn" id="calToday">Today</span><span class="btn x" id="calClose">&times;</span></div>
   <div class="cbody"><div class="grid" id="calGrid"></div><div class="agenda" id="calAgenda"></div></div></div>
@@ -773,7 +790,36 @@ function renderWeekList(tomorrow, now, pm) {
 }
 
 /* ---------- full calendar (tap the Today or Tomorrow list) ---------- */
-var cal = { month: null, sel: null, timer: null };
+var cal = { month: null, sel: null, timer: null, mode: 'month' };
+try { if (window.localStorage && localStorage.getItem('calMode')) cal.mode = localStorage.getItem('calMode'); } catch (err) {}
+function calStep(n) {   // previous/next week or month
+  if (cal.mode === 'week') { cal.sel = addDays(cal.sel, 7 * n); cal.month = new Date(cal.sel.getFullYear(), cal.sel.getMonth(), 1); }
+  else cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() + n, 1);
+  renderCal(); calIdle();
+}
+function renderWeek() {
+  var now = new Date(), today = startOfDay(now), pm = peopleMap();
+  var start = addDays(cal.sel, -cal.sel.getDay()), end = addDays(start, 6);
+  var mm = function (d) { return MONTHS[d.getMonth()].substr(0, 3) + ' ' + d.getDate(); };
+  $('calTitle').innerHTML = mm(start) + ' &ndash; ' + (start.getMonth() === end.getMonth() ? end.getDate() : mm(end)) + ', ' + end.getFullYear();
+  var html = '<div class="wview">', i, j, d, items, it, t, cols;
+  for (i = 0; i < 7; i++) {
+    d = addDays(start, i);
+    items = eventsForDay(d);
+    html += '<div class="wcol' + (+d === +today ? ' today' : '') + '"><div class="wh">' + DAYS[d.getDay()].substr(0, 3) + '<b>' + d.getDate() + '</b></div>';
+    for (j = 0; j < items.length; j++) {
+      it = items[j];
+      cols = eventColors(it.e, pm);
+      if (it.e.allDay) t = 'All day';
+      else if (it.s < d) t = 'Until ' + fmtTime(it.en);
+      else t = fmtTime(it.s);
+      html += '<div class="wev" style="border-left-color:' + cols[0] + '"><div class="wt">' + t + '</div><div class="wn">' + esc(stripLeadEmoji(it.e.title)) + '</div></div>';
+    }
+    if (!items.length) html += '<div class="none">&mdash;</div>';
+    html += '</div>';
+  }
+  $('calGrid').innerHTML = html + '</div>';
+}
 function openCal(day) {
   var now = new Date();
   cal.sel = startOfDay(day || now);
@@ -785,6 +831,10 @@ function openCal(day) {
 function closeCal() { $('cal').style.display = 'none'; clearTimeout(cal.timer); }
 function calIdle() { clearTimeout(cal.timer); cal.timer = setTimeout(closeCal, 3 * 60000); }   // back to the wall on its own
 function renderCal() {
+  $('cal').className = cal.mode === 'week' ? 'week' : '';
+  var segs = $('calMode').getElementsByTagName('span');
+  for (var q = 0; q < segs.length; q++) segs[q].className = segs[q].getAttribute('data-mode') === cal.mode ? 'on' : '';
+  if (cal.mode === 'week') return renderWeek();
   var now = new Date(), today = startOfDay(now), pm = peopleMap();
   var m = cal.month, first = new Date(m.getFullYear(), m.getMonth(), 1);
   var start = addDays(first, -first.getDay());          // weeks start on Sunday
@@ -831,8 +881,15 @@ $('calGrid').addEventListener('click', function (e) {
   if (cal.sel.getMonth() !== cal.month.getMonth()) cal.month = new Date(cal.sel.getFullYear(), cal.sel.getMonth(), 1);
   renderCal(); calIdle();
 }, false);
-$('calPrev').addEventListener('click', function () { cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() - 1, 1); renderCal(); calIdle(); }, false);
-$('calNext').addEventListener('click', function () { cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() + 1, 1); renderCal(); calIdle(); }, false);
+$('calPrev').addEventListener('click', function () { calStep(-1); }, false);
+$('calNext').addEventListener('click', function () { calStep(1); }, false);
+$('calMode').addEventListener('click', function (e) {
+  var m = e.target.getAttribute && e.target.getAttribute('data-mode');
+  if (!m) return;
+  cal.mode = m;
+  try { localStorage.setItem('calMode', m); } catch (err) {}
+  renderCal(); calIdle();
+}, false);
 $('calToday').addEventListener('click', function () { openCal(new Date()); }, false);
 $('calClose').addEventListener('click', closeCal, false);
 $('cal').addEventListener('touchstart', calIdle, false);
@@ -845,8 +902,7 @@ $('cal').addEventListener('touchstart', calIdle, false);
     var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
     x0 = null;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() + (dx < 0 ? 1 : -1), 1);
-      renderCal(); calIdle();
+      calStep(dx < 0 ? 1 : -1);
     }
   }, false);
 })();
