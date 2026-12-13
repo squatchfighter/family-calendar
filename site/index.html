@@ -177,6 +177,34 @@
   .ev.now { background: #1E2A3D; box-shadow: inset 0 0 0 2px #3C5A85; }
   .ev.now .time { color: #FFFFFF; }
   .tomorrow .ev { margin-bottom: 0.5vw; }
+  li.dayhead { list-style: none; font-size: 1.62vw; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #8C97AA; margin: 1.3vw 0 0.6vw; }
+  li.dayhead span { font-weight: 500; color: #4F5A6D; letter-spacing: 0.04em; text-transform: none; margin-left: 0.6vw; }
+  .section h2 .open { float: right; font-size: 1.4vw; font-weight: 600; color: #6FB4FF; letter-spacing: 0.02em; text-transform: none; }
+  /* Full calendar */
+  #cal { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #000; z-index: 40; display: none;
+    padding: calc(1.6vw + 5px + env(safe-area-inset-top)) 2vw 1.6vw; box-sizing: border-box; }
+  #cal .chead { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-bottom: 1.2vw; }
+  #cal .chead .mt { font-size: 3vw; font-weight: 700; -webkit-flex: 1 1 auto; flex: 1 1 auto; }
+  #cal .btn { font-size: 1.8vw; font-weight: 600; color: #fff; background: #1E2A3D; border-radius: 1vw; padding: 0.7vw 1.5vw; margin-left: 0.8vw; }
+  #cal .btn.x { font-size: 2.6vw; padding: 0.2vw 1.4vw; }
+  #cal .cbody { display: -webkit-flex; display: flex; height: calc(100% - 6vw); }
+  #cal .grid { -webkit-flex: 0 0 60%; flex: 0 0 60%; min-width: 0; overflow: hidden; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+  #cal .wk { display: -webkit-flex; display: flex; -webkit-flex: 1 1 0; flex: 1 1 0; min-height: 0; }
+  #cal .wk.names { -webkit-flex: 0 0 auto; flex: 0 0 auto; }
+  #cal .wk.names div { font-size: 1.3vw; font-weight: 700; color: #6E7A8E; text-transform: uppercase; letter-spacing: 0.06em; padding: 0 0 0.5vw 0.5vw; -webkit-flex: 1 1 0; flex: 1 1 0; }
+  #cal .day { -webkit-flex: 1 1 0; flex: 1 1 0; min-width: 0; margin: 0.15vw; background: #0E131D; border-radius: 0.6vw; padding: 0.4vw 0.5vw; overflow: hidden; box-sizing: border-box; }
+  #cal .day.other { opacity: 0.35; }
+  #cal .day .dn { font-size: 1.5vw; font-weight: 600; color: #C9D1DE; }
+  #cal .day.today .dn { color: #000; background: #6FB4FF; border-radius: 1vw; padding: 0 0.5vw; display: inline-block; }
+  #cal .day.sel { box-shadow: inset 0 0 0 2px #6FB4FF; background: #16202F; }
+  #cal .day .cchip { font-size: 1.05vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 0.35vw solid #888; padding-left: 0.35vw; margin-top: 0.2vw; color: #DDE3EC; }
+  #cal .day .more { font-size: 1vw; color: #6E7A8E; margin-top: 0.1vw; }
+  #cal .agenda { -webkit-flex: 1 1 auto; flex: 1 1 auto; margin-left: 1.6vw; overflow-y: auto; -webkit-overflow-scrolling: touch; min-width: 0; }
+  #cal .agenda h3 { font-size: 2.3vw; margin: 0 0 1vw; font-weight: 700; }
+  #cal .agenda h3 span { display: block; font-size: 1.5vw; font-weight: 500; color: #6E7A8E; margin-top: 0.2vw; }
+  #cal .agenda .ev .title { font-size: 2.1vw; white-space: normal; }
+  #cal .agenda .ev .time { width: 13vw; font-size: 1.7vw; }
+  #cal .agenda .note { font-size: 1.5vw; color: #6E7A8E; margin-top: 1vw; }
   .tomorrow .ev .time, .tomorrow .ev .body { padding-top: 0.6vw; padding-bottom: 0.6vw; }
   .tomorrow .ev .title { font-size: 2.09vw; }
   .tomorrow .ev .time { font-size: 1.83vw; }
@@ -229,7 +257,7 @@
   </div>
   <div class="right">
     <div class="banners" id="banners"></div>
-    <div class="section today"><h2>Today</h2>
+    <div class="section today"><h2>Today<span class="open">Calendar &rsaquo;</span></h2>
       <div class="scroller" id="todayScroll"><ul class="events" id="today"></ul></div>
       <div class="fade" id="todayFade"><span class="hint">more &darr;</span></div></div>
     <div class="section tomorrow"><h2 id="tomorrowHead">Tomorrow</h2>
@@ -240,6 +268,10 @@
   </div>
 </div>
 <div id="dim"></div>
+<div id="cal"><div class="chead"><div class="mt" id="calTitle"></div>
+  <span class="btn" id="calPrev">&lsaquo;</span><span class="btn" id="calNext">&rsaquo;</span>
+  <span class="btn" id="calToday">Today</span><span class="btn x" id="calClose">&times;</span></div>
+  <div class="cbody"><div class="grid" id="calGrid"></div><div class="agenda" id="calAgenda"></div></div></div>
 <div id="fmap"><div class="map" id="fmapMap"></div>
   <div class="head"><div class="t" id="fmapTitle"></div><div class="close" id="fmapClose">&times;</div></div></div>
 
@@ -724,6 +756,122 @@ function renderList(id, day, now, pm, emptyText) {
   updateFade(id);
 }
 
+// Tomorrow, then the rest of the week (scroll down in the Tomorrow list)
+function renderWeekList(tomorrow, now, pm) {
+  var html = '', items = eventsForDay(tomorrow), j, d, k;
+  for (j = 0; j < items.length; j++) html += eventHTML(items[j], tomorrow, now, pm);
+  if (!items.length) html = '<li class="empty">Nothing scheduled</li>';
+  for (k = 1; k <= 5; k++) {
+    d = addDays(tomorrow, k);
+    items = eventsForDay(d);
+    if (!items.length) continue;
+    html += '<li class="dayhead" data-day="' + d.getTime() + '">' + DAYS[d.getDay()] + '<span>' + MONTHS[d.getMonth()].substr(0, 3) + ' ' + d.getDate() + '</span></li>';
+    for (j = 0; j < items.length; j++) html += eventHTML(items[j], d, now, pm);
+  }
+  if (state.html.tomorrow !== html) { state.html.tomorrow = html; $('tomorrow').innerHTML = html; }
+  updateFade('tomorrow');
+}
+
+/* ---------- full calendar (tap the Today or Tomorrow list) ---------- */
+var cal = { month: null, sel: null, timer: null };
+function openCal(day) {
+  var now = new Date();
+  cal.sel = startOfDay(day || now);
+  cal.month = new Date(cal.sel.getFullYear(), cal.sel.getMonth(), 1);
+  $('cal').style.display = 'block';
+  renderCal();
+  calIdle();
+}
+function closeCal() { $('cal').style.display = 'none'; clearTimeout(cal.timer); }
+function calIdle() { clearTimeout(cal.timer); cal.timer = setTimeout(closeCal, 3 * 60000); }   // back to the wall on its own
+function renderCal() {
+  var now = new Date(), today = startOfDay(now), pm = peopleMap();
+  var m = cal.month, first = new Date(m.getFullYear(), m.getMonth(), 1);
+  var start = addDays(first, -first.getDay());          // weeks start on Sunday
+  $('calTitle').innerHTML = MONTHS[m.getMonth()] + ' ' + m.getFullYear();
+  var html = '<div class="wk names">', i, w, d, items, cell, c, cols, j;
+  for (i = 0; i < 7; i++) html += '<div>' + DAYS[i].substr(0, 3) + '</div>';
+  html += '</div>';
+  for (w = 0; w < 6; w++) {
+    d = addDays(start, w * 7);
+    if (w >= 4 && d.getMonth() !== m.getMonth()) break;   // only as many weeks as the month needs
+    html += '<div class="wk">';
+    for (i = 0; i < 7; i++) {
+      d = addDays(start, w * 7 + i);
+      items = eventsForDay(d);
+      cell = 'day' + (d.getMonth() !== m.getMonth() ? ' other' : '') + (+d === +today ? ' today' : '') + (+d === +cal.sel ? ' sel' : '');
+      c = '<div class="dn">' + d.getDate() + '</div>';
+      for (j = 0; j < items.length && j < 3; j++) {
+        cols = eventColors(items[j].e, pm);
+        c += '<div class="cchip" style="border-left-color:' + cols[0] + '">' + esc(stripLeadEmoji(items[j].e.title)) + '</div>';
+      }
+      if (items.length > 3) c += '<div class="more">+' + (items.length - 3) + ' more</div>';
+      html += '<div class="' + cell + '" data-day="' + d.getTime() + '">' + c + '</div>';
+    }
+    html += '</div>';
+  }
+  $('calGrid').innerHTML = html;
+  // Agenda for the selected day
+  var sel = cal.sel, list = eventsForDay(sel), a = '';
+  var rel = Math.round((sel - today) / 864e5);
+  var relTxt = rel === 0 ? 'Today' : rel === 1 ? 'Tomorrow' : rel === -1 ? 'Yesterday' : '';
+  a += '<h3>' + DAYS[sel.getDay()] + ', ' + MONTHS[sel.getMonth()].substr(0, 3) + ' ' + sel.getDate() + (relTxt ? '<span>' + relTxt + '</span>' : '') + '</h3><ul class="events">';
+  for (j = 0; j < list.length; j++) a += eventHTML(list[j], sel, now, pm);
+  a += '</ul>';
+  if (!list.length) a += '<div class="note">Nothing on the calendar.</div>';
+  var limitBack = addDays(today, -30), limitAhead = addDays(today, 90);
+  if (sel < limitBack || sel > limitAhead) a += '<div class="note">The wall keeps the past month and the next 90 days.</div>';
+  $('calAgenda').innerHTML = a;
+}
+$('calGrid').addEventListener('click', function (e) {
+  var el = e.target;
+  while (el && el !== this && !(el.getAttribute && el.getAttribute('data-day'))) el = el.parentNode;
+  if (!el || el === this) return;
+  cal.sel = new Date(+el.getAttribute('data-day'));
+  if (cal.sel.getMonth() !== cal.month.getMonth()) cal.month = new Date(cal.sel.getFullYear(), cal.sel.getMonth(), 1);
+  renderCal(); calIdle();
+}, false);
+$('calPrev').addEventListener('click', function () { cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() - 1, 1); renderCal(); calIdle(); }, false);
+$('calNext').addEventListener('click', function () { cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() + 1, 1); renderCal(); calIdle(); }, false);
+$('calToday').addEventListener('click', function () { openCal(new Date()); }, false);
+$('calClose').addEventListener('click', closeCal, false);
+$('cal').addEventListener('touchstart', calIdle, false);
+// Swipe left/right on the month to change months
+(function () {
+  var x0 = null, y0 = null;
+  $('calGrid').addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, false);
+  $('calGrid').addEventListener('touchend', function (e) {
+    if (x0 === null) return;
+    var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      cal.month = new Date(cal.month.getFullYear(), cal.month.getMonth() + (dx < 0 ? 1 : -1), 1);
+      renderCal(); calIdle();
+    }
+  }, false);
+})();
+// Tap (not scroll) anywhere in Today or Tomorrow opens the calendar on that day
+(function () {
+  function hook(sectionSel, dayFn) {
+    var el = document.querySelector(sectionSel);
+    el.addEventListener('click', function (e) {
+      var t = e.target, day = dayFn();
+      while (t && t !== el) {   // a weekday header or an event under it opens that day
+        if (t.tagName === 'LI') {
+          var p = t;
+          while (p && !(p.className === 'dayhead')) p = p.previousSibling;
+          if (p && p.getAttribute('data-day')) day = new Date(+p.getAttribute('data-day'));
+          break;
+        }
+        t = t.parentNode;
+      }
+      openCal(day);
+    }, false);
+  }
+  hook('.section.today', function () { return new Date(); });
+  hook('.section.tomorrow', function () { return addDays(startOfDay(new Date()), 1); });
+})();
+
 function updateFade(id) {
   var sc = $(id + 'Scroll');
   var more = sc.scrollTop + sc.clientHeight < sc.scrollHeight - 4;
@@ -831,7 +979,7 @@ function renderEvents(now) {
   var tomorrow = addDays(startOfDay(now), 1);
   $('tomorrowHead').innerHTML = 'Tomorrow<span class="sub">' + DAYS[tomorrow.getDay()] + '</span>';
   renderList('today', now, now, pm, 'Nothing on the calendar');
-  renderList('tomorrow', tomorrow, now, pm, 'Nothing scheduled');
+  renderWeekList(tomorrow, now, pm);
   snapBack();
   renderCountdowns(now, pm);
   renderLegend(pm);

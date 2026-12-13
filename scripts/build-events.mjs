@@ -16,7 +16,7 @@ const UA = { 'User-Agent': 'family-wall-calendar (github.com)' };
 
 const cfg = JSON.parse(await fs.readFile(CONFIG_PATH, 'utf8'));
 const now = new Date();
-const rangeStart = new Date(now.getTime() - 2 * 864e5);
+const rangeStart = new Date(now.getTime() - (cfg.daysBack || 31) * 864e5);   // past month too, for the calendar view
 const rangeEnd = new Date(now.getTime() + (cfg.daysAhead || 90) * 864e5);
 const people = cfg.people;
 const home = cfg.home || { lat: 49.5158, lon: 7.5844 };
