@@ -120,6 +120,21 @@
       ]
     },
     {
+      "name": "Marquette",
+      "short": "Marquette",
+      "icon": "🏀",
+      "color": "#2E6FD8",
+      "espnId": "269",
+      "durationHours": 2,
+      "info": "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams/269",
+      "showRank": true,
+      "showRecord": true,
+      "schedules": [
+        "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams/269/schedule?seasontype=2",
+        "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams/269/schedule?seasontype=3"
+      ]
+    },
+    {
       "name": "USWNT",
       "short": "USWNT",
       "icon": "🇺🇸",

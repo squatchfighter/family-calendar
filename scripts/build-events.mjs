@@ -173,6 +173,17 @@ for (const team of cfg.sports || []) {
   try {
     const seen = new Set();
     let okCount = 0;
+    // Optional: current AP rank and record for our team (e.g. "#12 Marquette (8-4)")
+    let ourRank = null, ourRecord = null;
+    if (team.info) {
+      try {
+        const t = (await getJSON(team.info)).team || {};
+        if (team.showRank && t.rank >= 1 && t.rank <= 25) ourRank = t.rank;
+        const tot = ((t.record && t.record.items) || []).find(x => x.type === 'total') || ((t.record && t.record.items) || [])[0];
+        if (team.showRecord && tot && tot.summary) ourRecord = tot.summary;
+      } catch (err) { console.log(`WARN ${team.name} rank/record: ${err.message}`); }
+    }
+    const rankOf = comp => { const r = comp && comp.curatedRank && comp.curatedRank.current; return r >= 1 && r <= 25 ? r : null; };
     for (const url of team.schedules) {
       let d;
       try { d = await getJSON(url); okCount++; } catch { continue; }   // e.g. no cup games scheduled
@@ -185,9 +196,17 @@ for (const team of cfg.sports || []) {
         const state = c.status && c.status.type && c.status.type.state;   // pre / in / post
         const us = c.competitors.find(x => String(x.team.id) === String(team.espnId));
         const them = c.competitors.find(x => x !== us);
-        const oppName = them ? (them.team.shortDisplayName || them.team.displayName).trim() : 'TBD';
+        let oppName = them ? (them.team.shortDisplayName || them.team.displayName).trim() : 'TBD';
         const vs = us && us.homeAway === 'home' ? ' vs ' : ' at ';
-        let title = team.short + vs + oppName;
+        let usName = team.short;
+        if (team.showRank) {
+          const rUs = state === 'pre' ? ourRank : rankOf(us);   // upcoming games use this week's poll
+          const rThem = rankOf(them);
+          if (rUs) usName = '#' + rUs + ' ' + usName;
+          if (rThem) oppName = '#' + rThem + ' ' + oppName;
+        }
+        if (ourRecord && state !== 'post') usName += ' (' + ourRecord + ')';
+        let title = usName + vs + oppName;
         if (state === 'post' && us && them && us.score != null) {
           title += ` (${us.score.displayValue ?? us.score}–${them.score.displayValue ?? them.score})`;
         }
