@@ -143,8 +143,8 @@
   }
   /* Today takes only the room it needs (up to ~55%); Tomorrow gets the rest */
   /* Today never shrinks for the rest of the week (up to 55% of the column); Tomorrow + week takes what's left and scrolls */
-  .section.today { -webkit-flex: 0 1 auto; flex: 0 1 auto; max-height: 60%; }
-  .section.tomorrow { -webkit-flex: 1 1 0; flex: 1 1 0; min-height: 7vw; margin-top: 1.2vw; }
+  .section.today { -webkit-flex: 0 1 auto; flex: 0 1 auto; max-height: 74%; }
+  .section.tomorrow { -webkit-flex: 1 1 0; flex: 1 1 0; min-height: 6vw; margin-top: 1.2vw; }
   /* All-day items in Today are slim single lines so the whole day fits */
   .today .ev.allday { margin-bottom: 0.5vw; }
   .today .ev.allday .time { padding-top: 0.55vw; padding-bottom: 0.55vw; font-size: 1.6vw; color: #8C97AA; }
@@ -675,10 +675,10 @@ function renderGames(now) {
 }
 // Today must always fit: if it overflows, drop the second sports card to make room
 function fitToday() {
-  var cards = $('games').children, sc = $('todayScroll');
-  if (cards.length < 2) return;
-  cards[1].style.display = '';
-  if (sc.scrollHeight > sc.clientHeight + 2) cards[1].style.display = 'none';
+  var cards = $('games').children, sc = $('todayScroll'), i;
+  for (i = 0; i < cards.length; i++) cards[i].style.display = '';
+  // hide sports cards from the bottom up until all of Today fits
+  for (i = cards.length - 1; i >= 0 && sc.scrollHeight > sc.clientHeight + 2; i--) cards[i].style.display = 'none';
   updateFade('today');
 }
 
@@ -1089,9 +1089,19 @@ function loadWeather() {
     '&hourly=temperature_2m,weather_code,precipitation_probability,is_day' +
     '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
     '&temperature_unit=fahrenheit&timezone=Europe%2FBerlin&forecast_days=6';
-  getJSON(url, function (d) { state.weather = d; state.lastWeather = Date.now(); renderWeather(new Date()); },
-    function () { /* keep showing the last forecast */ });
+  getJSON(url, function (d) {
+      state.weather = d; state.lastWeather = Date.now(); renderWeather(new Date());
+      try { localStorage.setItem('wx', JSON.stringify({ at: Date.now(), d: d })); } catch (err) {}
+    },
+    function () { setTimeout(loadWeather, 2 * 60000); });   // failed: keep the last forecast and retry in 2 min
 }
+// Show the last saved forecast right away after a reload (fresh one replaces it in seconds)
+(function () {
+  try {
+    var c = JSON.parse(localStorage.getItem('wx') || 'null');
+    if (c && Date.now() - c.at < 6 * 3600e3) { state.weather = c.d; state.lastWeather = c.at; }
+  } catch (err) {}
+})();
 
 function hourKey(d) { return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + 'T' + two(d.getHours()) + ':00'; }
 
