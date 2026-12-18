@@ -331,12 +331,17 @@ for (const ev of merged) {
 const priv = cfg.privacy || {};
 const privateCals = new Set(cfg.calendars.filter(c => c.private).map(c => c.name));
 // Whole words only ("dr" must not match "Drop off dogs"); a trailing * allows any ending ("dermatolog*")
-const privRe = (priv.keywords || []).length
-  ? new RegExp('(^|[^a-z])(' + priv.keywords.map(k => k.endsWith('*') ? reEsc(k.slice(0, -1)) + '[a-z]*' : reEsc(k) + 's?').join('|') + ')([^a-z]|$)', 'i') : null;
+const kwRe = list => new RegExp('(^|[^a-z])(' + list.map(k => k.endsWith('*') ? reEsc(k.slice(0, -1)) + '[a-z]*' : reEsc(k) + 's?').join('|') + ')([^a-z]|$)', 'i');
+const privRe = (priv.keywords || []).length ? kwRe(priv.keywords) : null;
+// Label masked items by type (Dentist, Doctor, ...) when it's a routine kind of visit
+const privTypes = (priv.types || []).map(t => ({ label: t.label, re: kwRe(t.keywords) }));
 for (const ev of merged) {
   if (ev.sport || ev.trash || ev.school) continue;
   const isPrivate = ev.calendars.some(c => privateCals.has(c)) || (privRe && privRe.test(ev.title));
-  if (isPrivate) { ev.private = true; ev.title = priv.label || 'Appointment'; }
+  if (isPrivate) {
+    const type = privTypes.find(t => t.re.test(ev.title));
+    ev.private = true; ev.title = type ? type.label : (priv.label || 'Appointment');
+  }
 }
 
 const boardingRe = new RegExp((cfg.boardingKeywords || []).map(reEsc).join('|') || '$^', 'i');

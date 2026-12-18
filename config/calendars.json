@@ -168,7 +168,7 @@
     }
   ],
   "privacy": {
-    "note": "Titles matching these words (doctor/medical, cosmetic procedures like injectables, laser, waxing) show as 'Appointment' (person and leave-by time still show). Everything else shows in full, including haircuts, nails, brows and Mike - Appointments. Assume guests can see the kitchen screen. Keywords match whole words; a trailing * matches any ending.",
+    "note": "Titles matching these words (doctor/medical, cosmetic procedures like injectables, laser, waxing) show as 'Appointment' (person and leave-by time still show). Everything else shows in full, including haircuts, nails, brows and Mike - Appointments. Assume guests can see the kitchen screen. The first matching entry in 'types' sets the label shown (Dentist, Doctor, ...); anything else that matches a keyword (mental health, women's health, cosmetic procedures) shows as plain 'Appointment'. Keywords match whole words; a trailing * matches any ending.",
     "label": "Appointment",
     "keywords": [
       "aesthetic",
@@ -255,6 +255,93 @@
       "wax",
       "waxing",
       "x-ray"
+    ],
+    "types": [
+      {
+        "label": "Dentist",
+        "keywords": [
+          "dentist",
+          "dental"
+        ]
+      },
+      {
+        "label": "Orthodontist",
+        "keywords": [
+          "ortho",
+          "orthodont*"
+        ]
+      },
+      {
+        "label": "Eye doctor",
+        "keywords": [
+          "optometrist",
+          "ophthalmolog*",
+          "eye exam"
+        ]
+      },
+      {
+        "label": "Physical therapy",
+        "keywords": [
+          "pt",
+          "physio*",
+          "physical therapy"
+        ]
+      },
+      {
+        "label": "Chiropractor",
+        "keywords": [
+          "chiro",
+          "chiropractor"
+        ]
+      },
+      {
+        "label": "Pharmacy",
+        "keywords": [
+          "pharmacy",
+          "prescription"
+        ]
+      },
+      {
+        "label": "Lab",
+        "keywords": [
+          "lab",
+          "bloodwork",
+          "blood",
+          "x-ray",
+          "mri",
+          "scan",
+          "ultrasound"
+        ]
+      },
+      {
+        "label": "Doctor",
+        "keywords": [
+          "dr",
+          "doc",
+          "doctor",
+          "medical",
+          "med",
+          "clinic",
+          "hospital",
+          "urgent care",
+          "er",
+          "checkup",
+          "check-up",
+          "physical",
+          "pediatric*",
+          "pediatrician",
+          "allergist",
+          "cardio*",
+          "ent",
+          "derm*",
+          "dermatolog*",
+          "audiolog*",
+          "vaccine",
+          "shot",
+          "surgery",
+          "surgeon"
+        ]
+      }
     ]
   }
 }
