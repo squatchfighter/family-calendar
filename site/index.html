@@ -142,8 +142,15 @@
     display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
   }
   /* Today takes only the room it needs (up to ~55%); Tomorrow gets the rest */
-  .section.today { -webkit-flex: 0 1 auto; flex: 0 1 auto; max-height: 55%; }
-  .section.tomorrow { -webkit-flex: 0 1 auto; flex: 0 1 auto; margin-top: 1.4vw; }
+  /* Today never shrinks for the rest of the week (up to 55% of the column); Tomorrow + week takes what's left and scrolls */
+  .section.today { -webkit-flex: 0 1 auto; flex: 0 1 auto; max-height: 60%; }
+  .section.tomorrow { -webkit-flex: 1 1 0; flex: 1 1 0; min-height: 7vw; margin-top: 1.2vw; }
+  /* All-day items in Today are slim single lines so the whole day fits */
+  .today .ev.allday { margin-bottom: 0.5vw; }
+  .today .ev.allday .time { padding-top: 0.55vw; padding-bottom: 0.55vw; font-size: 1.6vw; color: #8C97AA; }
+  .today .ev.allday .time .end { display: inline; margin: 0 0 0 0.5vw; font-size: 1.3vw; }
+  .today .ev.allday .body { padding-top: 0.5vw; padding-bottom: 0.5vw; }
+  .today .ev.allday .title { font-size: 2.05vw; }
   /* Swipe to scroll; snaps back to "now" after 2 minutes untouched */
   .scroller {
     position: relative; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0;
@@ -664,6 +671,15 @@ function renderGames(now) {
       (tv.length > 1 ? ' &middot; ' + esc(tv[tv.length - 1]) : '') + '</div></div></div>';
   }
   if (state.html.games !== html) { state.html.games = html; $('games').innerHTML = html; }
+  fitToday();
+}
+// Today must always fit: if it overflows, drop the second sports card to make room
+function fitToday() {
+  var cards = $('games').children, sc = $('todayScroll');
+  if (cards.length < 2) return;
+  cards[1].style.display = '';
+  if (sc.scrollHeight > sc.clientHeight + 2) cards[1].style.display = 'none';
+  updateFade('today');
 }
 
 /* ---------- events ---------- */
@@ -751,6 +767,7 @@ function eventHTML(item, day, now, pm) {
     meta = '<span class="' + lcls + '">' + ltxt + '</span> &middot; ' + e.driveMin + ' min drive' + (meta ? ' &middot; ' + meta : '');
   }
   if (!e.allDay && item.en > now) cls += ' upcoming';
+  if (e.allDay) cls += ' allday';
   return '<li class="' + cls + '"><div class="bar">' + bar + '</div>' +
     '<div class="time">' + timeCell(item, day) + '</div>' +
     '<div class="body"><div class="title">' + (e.sport ? e.sport + ' ' : '') + esc(e.title) + '</div>' +
@@ -775,6 +792,7 @@ function renderList(id, day, now, pm, emptyText) {
 
 // Tomorrow, then the rest of the week (scroll down in the Tomorrow list)
 function renderWeekList(tomorrow, now, pm) {
+  setTimeout(fitToday, 0);
   var html = '', items = eventsForDay(tomorrow), j, d, k;
   for (j = 0; j < items.length; j++) html += eventHTML(items[j], tomorrow, now, pm);
   if (!items.length) html = '<li class="empty">Nothing scheduled</li>';
@@ -944,7 +962,7 @@ function snapBack() {
   var target = 0;
   if (first) {
     // keep all-day items at the top visible when they fit
-    target = first.offsetTop > sc.clientHeight * 0.5 ? first.offsetTop : 0;
+    target = first.offsetTop + first.offsetHeight > sc.clientHeight ? first.offsetTop : 0;
   }
   if (Math.abs(sc.scrollTop - target) > 2) sc.scrollTop = target;
   $('tomorrowScroll').scrollTop = 0;
