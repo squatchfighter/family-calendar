@@ -330,8 +330,9 @@ for (const ev of merged) {
 // ---------- privacy: the kitchen screen (and the public events file) is visible to guests ----------
 const priv = cfg.privacy || {};
 const privateCals = new Set(cfg.calendars.filter(c => c.private).map(c => c.name));
+// Whole words only ("dr" must not match "Drop off dogs"); a trailing * allows any ending ("dermatolog*")
 const privRe = (priv.keywords || []).length
-  ? new RegExp('(^|[^a-z])(' + priv.keywords.map(reEsc).join('|') + ')', 'i') : null;
+  ? new RegExp('(^|[^a-z])(' + priv.keywords.map(k => k.endsWith('*') ? reEsc(k.slice(0, -1)) + '[a-z]*' : reEsc(k) + 's?').join('|') + ')([^a-z]|$)', 'i') : null;
 for (const ev of merged) {
   if (ev.sport || ev.trash || ev.school) continue;
   const isPrivate = ev.calendars.some(c => privateCals.has(c)) || (privRe && privRe.test(ev.title));
