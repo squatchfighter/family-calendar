@@ -168,7 +168,7 @@
     }
   ],
   "privacy": {
-    "note": "Titles matching these words (doctor, medical, cosmetic/beauty) show as 'Appointment' (person and leave-by time still show). Everything else shows in full, including Mike - Appointments. Assume guests can see the kitchen screen.",
+    "note": "Titles matching these words (doctor/medical, cosmetic procedures like injectables, laser, waxing) show as 'Appointment' (person and leave-by time still show). Everything else shows in full, including haircuts, nails, brows and Mike - Appointments. Assume guests can see the kitchen screen.",
     "label": "Appointment",
     "keywords": [
       "doctor",
@@ -179,7 +179,6 @@
       "orthodontist",
       "laser",
       "hair removal",
-      "brows",
       "wax",
       "waxing",
       "botox",
@@ -206,17 +205,9 @@
       "shot",
       "checkup",
       "check-up",
-      "massage",
       "facial",
-      "nails",
-      "haircut",
-      "salon",
       "chiropractor",
       "chiro",
-      "balayage",
-      "hair",
-      "highlights",
-      "colorist",
       "sculptra",
       "filler",
       "fillers",
@@ -229,7 +220,6 @@
       "cosmetic",
       "aesthetic",
       "aesthetics",
-      "spa",
       "doc",
       "med",
       "medical",
@@ -262,9 +252,6 @@
       "hydrafacial",
       "medspa",
       "med spa",
-      "lash",
-      "lashes",
-      "brow",
       "tattoo removal"
     ]
   }
