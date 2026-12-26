@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<meta name="robots" content="noindex">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -254,6 +255,14 @@
   /* Night dimming: a black layer over everything. Tap to brighten briefly. */
   #dim { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #000; opacity: 0; pointer-events: none; -webkit-transition: opacity 2s; transition: opacity 2s; }
 
+  /* Passcode screen: only until this device has unlocked the calendar once */
+  #lock { display: none; position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #000; text-align: center; }
+  #lock form { margin: 14vh auto 0; width: 80%; max-width: 520px; }
+  #lock h1 { font-size: 32px; font-weight: 600; margin: 0 0 8px; }
+  #lock p { font-size: 20px; color: #8A96A8; margin: 0 0 20px; }
+  #lock input { display: block; width: 100%; box-sizing: border-box; font-size: 24px; padding: 14px; border: 1px solid #3A4558; border-radius: 10px; background: #161D2A; color: #fff; text-align: center; -webkit-appearance: none; }
+  #lock button { margin-top: 16px; width: 100%; font-size: 22px; font-weight: 600; padding: 14px; border: 0; border-radius: 10px; background: #6FB4FF; color: #000; -webkit-appearance: none; }
+
   /* Portrait mount: stack the columns */
   @media (orientation: portrait) {
     #app { -webkit-flex-direction: column; flex-direction: column; padding: 3vw; padding-top: calc(3vw + 5px); padding-top: calc(3vw + 5px + env(safe-area-inset-top)); }
@@ -291,6 +300,8 @@
   </div>
 </div>
 <div id="dim"></div>
+<div id="lock"><form id="lockForm" autocomplete="off"><h1>Family calendar</h1><p id="lockMsg">Enter the calendar passcode</p>
+  <input id="lockCode" type="text" autocapitalize="none" autocorrect="off" spellcheck="false"><button type="submit">Unlock</button></form></div>
 <div id="cal"><div class="chead"><div class="mt" id="calTitle"></div>
   <span class="seg" id="calMode"><span data-mode="week">Week</span><span data-mode="month">Month</span></span>
   <span class="btn" id="calPrev">&lsaquo;</span><span class="btn" id="calNext">&rsaquo;</span>
@@ -299,6 +310,7 @@
 <div id="fmap"><div class="map" id="fmapMap"></div>
   <div class="head"><div class="t" id="fmapTitle"></div><div class="close" id="fmapClose">&times;</div></div></div>
 
+<script src="sjcl.js"></script>
 <script>
 /* ES5 only (no arrow functions, let/const, fetch or template strings) so it
    runs on older iPads. Settings: */
@@ -1150,9 +1162,48 @@ function loadEvents() {
       location.replace(location.pathname + '?v=' + d.pageVersion);
       return;
     }
+    if (d.locked) { d = unlockData(d); if (!d) return; }
+    $('lock').style.display = 'none';
     state.data = d; state.lastEvents = Date.now(); renderEvents(new Date()); renderStatus(new Date());
   }, function () { renderStatus(new Date()); });
 }
+
+/* ---------- passcode (the data file is locked; see scripts/lock.mjs) ---------- */
+var lockState = { key: null, box: null };
+function openBox(box, keyB64) {   // returns the calendar data, or null if the key is wrong
+  try {
+    var c = sjcl.codec.base64, prf = new sjcl.cipher.aes(c.toBits(keyB64));
+    return JSON.parse(sjcl.codec.utf8String.fromBits(sjcl.mode.gcm.decrypt(prf, c.toBits(box.ct), c.toBits(box.iv), [], 128)));
+  } catch (err) { return null; }
+}
+function unlockData(box) {
+  var key = lockState.key;
+  try { key = key || localStorage.getItem('wallKey'); } catch (err) {}
+  var d = key ? openBox(box, key) : null;
+  if (d) {
+    lockState.key = key;
+    // Saved again on every load, in case Safari clears its storage
+    try { localStorage.setItem('wallKey', key); } catch (err2) {}
+    return d;
+  }
+  lockState.key = null; lockState.box = box;
+  state.lastEvents = Date.now();
+  $('lock').style.display = 'block';
+  return null;
+}
+$('lockForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var box = lockState.box, code = $('lockCode').value.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!box || !code) return;
+  $('lockMsg').innerHTML = 'Unlocking&hellip; this can take a moment';
+  setTimeout(function () {   // let the message appear first
+    var key = sjcl.codec.base64.fromBits(sjcl.misc.pbkdf2(code, sjcl.codec.base64.toBits(box.salt), box.iter, 256));
+    if (!openBox(box, key)) { $('lockMsg').innerHTML = 'That passcode did not work. Try again.'; return; }
+    lockState.key = key;
+    $('lockCode').value = ''; $('lockCode').blur();
+    loadEvents();
+  }, 100);
+}, false);
 
 function renderStatus(now) {
   var el = $('status');

@@ -3,7 +3,7 @@
 Kitchen-iPad display: clock, date, Kollweiler weather (now, next 6 hours, 5 days),
 today's and tomorrow's events (swipe to scroll; the lists slide back to "now" after
 2 minutes untouched) with each calendar's own Apple color and a name tag per person, countdowns to trips and dog
-boarding, and night dimming (10 PM–6 AM; tap to brighten for a minute).
+boarding, and no night dimming.
 
 GitHub rebuilds the calendar data about every 10 minutes (GitHub sometimes runs
 late, so a change can take up to about an hour to appear).
@@ -18,9 +18,11 @@ no-school days and breaks, and the next Notre Dame, FCK and USWNT games.
 2. **Upload the files.** Unzip, then on the repo page choose *Add file → Upload files* and
    drag in everything. On a Mac, press **Cmd+Shift+.** in Finder first so the hidden
    `.github` folder shows up and gets uploaded with the rest.
-3. **Add the calendar links.** Open `config/calendars.json` on GitHub (pencil icon) and
-   replace each `PASTE_ICS_URL_HERE` with that calendar's link. `webcal://` links are fine.
-   Remove a line if you don't want a calendar. Commit.
+3. **Add the calendar links and passcode.** They never go in the code, which is public.
+   Settings → Secrets and variables → Actions → New repository secret, one for each:
+   `CAL_OUR`, `CAL_KIDS`, `CAL_VACATION`, `CAL_WORK_TRAVEL`, `CAL_APPOINTMENTS` (that calendar's
+   `webcal://` link) and `WALL_PASSCODE` (at least 16 letters and numbers; it locks the
+   calendar data, and each device asks for it once).
 4. **Turn on Pages.** Settings → Pages → Source: **GitHub Actions**.
 5. **Run it once.** Actions → *Update wall calendar* → Run workflow. When it's green, the
    page is at `https://squatchfighter.github.io/family-calendar/`.
@@ -28,9 +30,8 @@ no-school days and breaks, and the next Notre Dame, FCK and USWNT games.
    new icon (full screen). Settings → Display & Brightness → Auto-Lock → **Never**.
    Optional: Accessibility → Guided Access to lock the iPad to the display.
 
-7. **Home location (for drive times).** In `config/calendars.json`, replace `home` lat/lon
-   with your house's coordinates (in Apple Maps, drop a pin on the house and copy them).
-   It's set to the Kollweiler village center for now.
+7. **Home location (for drive times).** `home` in `config/calendars.json` is the village
+   center on purpose, because the file is public.
 8. **Trash calendar.** In the county's *Abfallratgeber KL Land* app, choose your street and
    use its ICS export. If it gives you a link, paste it into the `Trash` entry. If it gives
    you a file, upload it to the repo as `config/trash.ics` and set the Trash `url` to
@@ -64,6 +65,8 @@ no-school days and breaks, and the next Notre Dame, FCK and USWNT games.
 ## Files
 
 - `site/index.html`: the display (older-style JavaScript, so it runs on old iPads)
+- `site/sjcl.js`: Stanford JavaScript Crypto Library 1.0.8 (BSD), unlocks the data on old iPads
+- `scripts/lock.mjs`: locks the data file with the passcode
 - `scripts/build-events.mjs`: fetches the feeds, games, warnings and drive times, merges duplicates
 - `config/school.json`: no-school days
 - `.github/workflows/update.yml`: runs every 10 minutes and publishes to GitHub Pages

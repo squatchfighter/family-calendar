@@ -35,6 +35,12 @@ jobs:
           FLIGHTAWARE_API_KEY: ${{ secrets.FLIGHTAWARE_API_KEY }}
           FLIGHTS_JSON: ${{ secrets.FLIGHTS_JSON }}
           FLIGHTS_CAL_URL: ${{ secrets.FLIGHTS_CAL_URL }}
+          CAL_OUR: ${{ secrets.CAL_OUR }}
+          CAL_KIDS: ${{ secrets.CAL_KIDS }}
+          CAL_VACATION: ${{ secrets.CAL_VACATION }}
+          CAL_WORK_TRAVEL: ${{ secrets.CAL_WORK_TRAVEL }}
+          CAL_APPOINTMENTS: ${{ secrets.CAL_APPOINTMENTS }}
+          WALL_PASSCODE: ${{ secrets.WALL_PASSCODE }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
