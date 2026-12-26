@@ -18,11 +18,10 @@ no-school days and breaks, and the next Notre Dame, FCK and USWNT games.
 2. **Upload the files.** Unzip, then on the repo page choose *Add file → Upload files* and
    drag in everything. On a Mac, press **Cmd+Shift+.** in Finder first so the hidden
    `.github` folder shows up and gets uploaded with the rest.
-3. **Add the calendar links and passcode.** They never go in the code, which is public.
-   Settings → Secrets and variables → Actions → New repository secret, one for each:
-   `CAL_OUR`, `CAL_KIDS`, `CAL_VACATION`, `CAL_WORK_TRAVEL`, `CAL_APPOINTMENTS` (that calendar's
-   `webcal://` link) and `WALL_PASSCODE` (at least 16 letters and numbers; it locks the
-   calendar data, and each device asks for it once).
+3. **Add the private settings.** Settings → Secrets and variables → Actions → New repository secret:
+   `CALENDAR_LINKS` (a copy of `config/calendars.json` with each calendar's link filled in) and
+   `WALL_PASSCODE` (at least 16 letters and numbers; each device asks for it once).
+   `"lock": true` in `config/calendars.json` turns the lock on.
 4. **Turn on Pages.** Settings → Pages → Source: **GitHub Actions**.
 5. **Run it once.** Actions → *Update wall calendar* → Run workflow. When it's green, the
    page is at `https://squatchfighter.github.io/family-calendar/`.
@@ -30,8 +29,7 @@ no-school days and breaks, and the next Notre Dame, FCK and USWNT games.
    new icon (full screen). Settings → Display & Brightness → Auto-Lock → **Never**.
    Optional: Accessibility → Guided Access to lock the iPad to the display.
 
-7. **Home location (for drive times).** `home` in `config/calendars.json` is the village
-   center on purpose, because the file is public.
+7. **Home location (for drive times).** The exact `home` position goes in the `CALENDAR_LINKS` copy.
 8. **Trash calendar.** In the county's *Abfallratgeber KL Land* app, choose your street and
    use its ICS export. If it gives you a link, paste it into the `Trash` entry. If it gives
    you a file, upload it to the repo as `config/trash.ics` and set the Trash `url` to

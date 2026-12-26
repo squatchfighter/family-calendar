@@ -11,7 +11,8 @@ const MIN_LENGTH = 16;
 export const cleanPasscode = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const deriveKey = (pass, salt, iter) => pbkdf2Sync(cleanPasscode(pass), Buffer.from(salt, 'base64'), iter, 32, 'sha256');
 
-export function lock(data, pass) {
+export function lock(data, pass, optional) {
+  if (cleanPasscode(pass).length < MIN_LENGTH && optional) return null;
   if (cleanPasscode(pass).length < MIN_LENGTH) throw new Error(`WALL_PASSCODE needs at least ${MIN_LENGTH} letters and numbers`);
   const iv = randomBytes(12);
   const c = createCipheriv('aes-256-gcm', deriveKey(pass, SALT, ITER), iv);

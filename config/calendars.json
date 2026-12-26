@@ -1,10 +1,11 @@
 {
   "siteUrl": "https://squatchfighter.github.io/family-calendar/",
   "daysAhead": 90,
+  "lock": false,
   "home": {
-    "lat": 49.5158,
-    "lon": 7.5844,
-    "note": "Village center, on purpose: this file is public"
+    "lat": 49.5132524,
+    "lon": 7.5815518,
+    "note": "Gartenstrasse 33, 66879 Kollweiler"
   },
   "people": [
     {
@@ -63,33 +64,28 @@
       "name": "Mike - Work Travel",
       "person": "mike",
       "url": "webcal://p116-caldav.icloud.com/published/2/MTgxMTcyODgyMTgxMTcyOKcrfkrW34NhzEG2Bb-nrnX7T_aR4ro1xSyN-_wEX6cT",
-      "trip": true,
-      "secret": "CAL_WORK_TRAVEL"
+      "trip": true
     },
     {
       "name": "Mike - Appointments",
       "person": "mike",
-      "url": "webcal://p116-caldav.icloud.com/published/2/MTgxMTcyODgyMTgxMTcyOKcrfkrW34NhzEG2Bb-nrnWRoMtm3QLAPxt4HeBQ0ny5RVyQ9uZaNeCdzf-kYbsKQt4gAygrgdr77gj0P7_BUeI",
-      "secret": "CAL_APPOINTMENTS"
+      "url": "webcal://p116-caldav.icloud.com/published/2/MTgxMTcyODgyMTgxMTcyOKcrfkrW34NhzEG2Bb-nrnWRoMtm3QLAPxt4HeBQ0ny5RVyQ9uZaNeCdzf-kYbsKQt4gAygrgdr77gj0P7_BUeI"
     },
     {
       "name": "Our Calendar",
       "person": "family",
-      "url": "webcal://p43-caldav.icloud.com/published/2/MTgxMTcyODgyMTgxMTcyOKcrfkrW34NhzEG2Bb-nrnUUn3q_6oILFSL5LZ1PHoLjCMbYIdXcieb5kSM8XNvmJkDm6dIsD5VjIXCCfC1y-6Y",
-      "secret": "CAL_OUR"
+      "url": "webcal://p43-caldav.icloud.com/published/2/MTgxMTcyODgyMTgxMTcyOKcrfkrW34NhzEG2Bb-nrnUUn3q_6oILFSL5LZ1PHoLjCMbYIdXcieb5kSM8XNvmJkDm6dIsD5VjIXCCfC1y-6Y"
     },
     {
       "name": "Kids'",
       "person": "family",
-      "url": "webcal://p116-caldav.icloud.com/published/2/MTgxMTcyODgyMTgxMTcyOKcrfkrW34NhzEG2Bb-nrnXBWfRbyfsax78RGPsDbv-KT4xv1zO56snx3wBkUqOMxFn0_YHyCWXkB8zDWBAQ7vM",
-      "secret": "CAL_KIDS"
+      "url": "webcal://p116-caldav.icloud.com/published/2/MTgxMTcyODgyMTgxMTcyOKcrfkrW34NhzEG2Bb-nrnXBWfRbyfsax78RGPsDbv-KT4xv1zO56snx3wBkUqOMxFn0_YHyCWXkB8zDWBAQ7vM"
     },
     {
       "name": "Vacation",
       "person": "family",
       "url": "webcal://p43-caldav.icloud.com/published/2/MTgxMTcyODgyMTgxMTcyOKcrfkrW34NhzEG2Bb-nrnUYPG4JJNPyp_uhwsVR4tLj",
-      "trip": true,
-      "secret": "CAL_VACATION"
+      "trip": true
     },
     {
       "name": "Trash",
@@ -179,8 +175,6 @@
       "aesthetic",
       "aesthetics",
       "allergist",
-      "anaesth*",
-      "anesth*",
       "audiolog*",
       "biopsy",
       "blood",
@@ -210,8 +204,6 @@
       "facial",
       "filler",
       "fillers",
-      "follow up",
-      "follow-up",
       "gyn",
       "hair removal",
       "hospital",
@@ -252,11 +244,8 @@
       "scan",
       "sculptra",
       "shot",
-      "stiches",
-      "stitch",
       "surgeon",
       "surgery",
-      "suture*",
       "tattoo removal",
       "therap*",
       "therapist",
@@ -351,14 +340,7 @@
           "vaccine",
           "shot",
           "surgery",
-          "surgeon",
-          "anaesth*",
-          "anesth*",
-          "follow up",
-          "follow-up",
-          "stiches",
-          "stitch",
-          "suture*"
+          "surgeon"
         ]
       }
     ]

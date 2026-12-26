@@ -20,7 +20,17 @@ const now = new Date();
 const rangeStart = new Date(now.getTime() - (cfg.daysBack || 31) * 864e5);   // past month too, for the calendar view
 const rangeEnd = new Date(now.getTime() + (cfg.daysAhead || 90) * 864e5);
 const people = cfg.people;
-const home = cfg.home || { lat: 49.5158, lon: 7.5844 };
+// Private settings: the CALENDAR_LINKS secret holds a full copy of config/calendars.json from before
+// the links and the exact home position were taken out of this public repo.
+let privateCfg = {};
+if (process.env.CALENDAR_LINKS) {
+  try {
+    privateCfg = JSON.parse(process.env.CALENDAR_LINKS);
+    console.log('OK   CALENDAR_LINKS secret read');
+  } catch { console.log('FAIL CALENDAR_LINKS secret: not a complete copy of the file'); }
+}
+const privateLinks = Object.fromEntries((privateCfg.calendars || []).filter(c => c.url).map(c => [c.name, c.url]));
+const home = privateCfg.home || cfg.home || { lat: 49.5158, lon: 7.5844 };
 
 const pad = n => String(n).padStart(2, '0');
 const normTitle = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -120,16 +130,17 @@ async function loadIcs(url) {
 let all = [];
 const calColors = {};
 // Calendars without a link yet are simply left out until one is added
-// Each family calendar's link comes from its repo secret (named by "secret" in the config)
+// Links come from the CALENDAR_LINKS secret; the config is only the fallback
 const activeCals = cfg.calendars
-  .map(c => ({ ...c, url: (c.secret && process.env[c.secret] || c.url || '').trim() }))
-  .filter(c => c.url || c.secret);
+  .map(c => ({ ...c, url: (c.trash ? c.url : privateLinks[c.name] || c.url || '').trim() }))
+  .filter(c => !c.url.startsWith('PASTE_'));
+console.log(`     ${activeCals.filter(c => !c.trash && privateLinks[c.name]).length} of ${activeCals.filter(c => !c.trash).length} calendar links are from the secret`);
 // Private "Flights" Google calendar (secret iCal link kept in the FLIGHTS_CAL_URL repo secret).
 // Its events only feed the flight tracker; they are not listed on the day lists.
 if (process.env.FLIGHTS_CAL_URL) activeCals.push({ name: 'Flights', url: process.env.FLIGHTS_CAL_URL.trim(), person: 'family', flightsOnly: true, color: '#4F7DF3' });
 for (const cal of activeCals) {
   try {
-    if (!cal.url) throw new Error('No link: add the ' + cal.secret + ' secret');
+    if (!cal.url) throw new Error('no link in the CALENDAR_LINKS secret');
     const ics = await loadIcs(cal.url).catch(err => {
       // This log is public: never let a link reach it
       throw new Error(/^HTTP \d+$/.test(err.message) ? err.message : 'could not load the feed');
@@ -623,8 +634,10 @@ const output = {
   travelCache: cache
 };
 await fs.mkdir(OUT_PATH.replace(/\/[^/]+$/, ''), { recursive: true });
-const passcode = process.env.WALL_PASSCODE;
-await fs.writeFile(OUT_PATH, JSON.stringify(passcode ? lock(output, passcode) : output));
-console.log(passcode ? 'OK   Data file locked with the wall passcode' : 'WARN Data file is NOT locked (no WALL_PASSCODE secret)');
+// "lock" in the config turns the lock on. With it on, a missing or short passcode stops the build
+// (the last published data stays up) instead of publishing the calendar in the open.
+const locked = lock(output, process.env.WALL_PASSCODE, !cfg.lock);
+await fs.writeFile(OUT_PATH, JSON.stringify(cfg.lock ? locked : output));
+console.log(cfg.lock ? 'OK   Data file locked' : `     Lock is off; WALL_PASSCODE is ${locked ? 'ready' : 'missing or too short'}`);
 console.log(`Wrote ${merged.length} events (${all.length - merged.length} duplicates merged), ` +
   `${merged.filter(e => e.leaveBy).length} with leave-by times, to ${OUT_PATH}`);
