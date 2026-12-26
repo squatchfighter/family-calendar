@@ -82,7 +82,8 @@
   #fmap .close { font-size: 3vw; line-height: 1; color: #fff; background: #2A3344; border-radius: 50%; width: 4.4vw; height: 4.4vw; text-align: center; line-height: 4.4vw; }
   #fmap .map { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: #0E131D; }
   .plane-icon { font-size: 30px; line-height: 30px; text-align: center; filter: drop-shadow(0 0 4px rgba(0,0,0,0.9)); }
-  .apt-label { color: #fff; font-weight: 700; font-size: 14px; text-shadow: 0 0 4px #000, 0 0 4px #000; white-space: nowrap; } display: inline-block; vertical-align: middle; width: 7vw; height: 0.45vw; background: #24405F; border-radius: 0.3vw; margin: 0 0.8vw; overflow: hidden; }
+  .apt-label { color: #fff; font-weight: 700; font-size: 14px; text-shadow: 0 0 4px #000, 0 0 4px #000; white-space: nowrap; }
+  .banner .fbar { display: inline-block; vertical-align: middle; width: 7vw; height: 0.45vw; background: #24405F; border-radius: 0.3vw; margin: 0 0.8vw; overflow: hidden; }
   .banner .fbar i { display: block; height: 100%; background: #6FB4FF; }
 
   /* Next games */
@@ -251,6 +252,116 @@
   .legend span { margin-right: 1.6vw; white-space: nowrap; }
   .legend i { display: inline-block; width: 0.9vw; height: 0.9vw; border-radius: 50%; margin-right: 0.45vw; vertical-align: -0.05vw; }
 
+  /* ===== LOOK: color, type and depth only. Sizes and layout live above, so
+     deleting this block (down to END LOOK) returns the plain style. ===== */
+  @font-face { font-family: "Caslon"; src: url(fonts/caslon.woff) format("woff"); font-weight: 400; font-style: normal; }
+  .clock, .date, .wx-now .temp, .cd .n, .section h2, li.dayhead, #cal .chead .mt, #cal .agenda h3, #cal .wcol .wh b {
+    font-family: "Caslon", Baskerville, Georgia, serif; font-weight: 400;
+  }
+  .clock { letter-spacing: -0.015em; color: #FFFFFF; }
+  .clock .tm { display: inline-block; -webkit-animation: settle 1.4s ease-out; animation: settle 1.4s ease-out; }
+  .clock .ampm, .cd .n small, .section h2 .sub, .section h2 .open, li.dayhead span, #cal .agenda h3 span {
+    font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  .clock .ampm { font-size: 2vw; font-weight: 600; letter-spacing: 0.12em; color: #93A3BD; margin-left: 1vw; }
+  .date { font-size: 3.4vw; line-height: 3.7vw; white-space: nowrap; }
+  .left {
+    border-right-color: rgba(0,0,0,0); background-repeat: no-repeat; background-position: 100% 0; background-size: 1px 100%;
+    background-image: linear-gradient(to bottom, rgba(120,150,200,0), rgba(120,150,200,0.38) 22%, rgba(120,150,200,0.38) 78%, rgba(120,150,200,0));
+  }
+
+  /* The sky: current weather and the next hours sit on a small painted sky */
+  .sky { position: relative; overflow: hidden; border-radius: 1.4vw; margin-top: 1.5vw; -webkit-flex-shrink: 0; flex-shrink: 0; }
+  .sky .wx-now { position: relative; margin-top: 0; padding: 1.1vw 1vw 0.5vw 1.2vw; }
+  .sky .hourly { position: relative; margin-top: 0.45vw; background: rgba(2,8,22,0.26); border-radius: 0; }
+  .sky .wx-now .desc, .sky .cell .lbl { color: rgba(255,255,255,0.82); }
+  .sky .wx-now .desc b { color: #FFFFFF; font-weight: 600; }
+  .sky .cell .pop { color: #C4E2FF; }
+  .sky .hills { position: absolute; left: 0; bottom: 0; width: 100%; height: 52%; display: none; }
+  .sky .stars { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: none; }
+  .sky.on .hills { display: block; }
+  .sky.on { box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08); }
+  .sky.clear { background: #174A8C; background-image: linear-gradient(to bottom, #0F3A78, #2A6BB3 55%, #4C8CC8); }
+  .sky.cloudy { background: #33527A; background-image: linear-gradient(to bottom, #22406A, #44678F 60%, #5D7E9F); }
+  .sky.wet { background: #2A3D55; background-image: linear-gradient(to bottom, #1B2C44, #35506C 65%, #456079); }
+  .sky.snow { background: #40597A; background-image: linear-gradient(to bottom, #2A4163, #54708F 65%, #6D87A1); }
+  .sky.storm { background: #2A2A48; background-image: linear-gradient(to bottom, #17182F, #35335A 65%, #4A4568); }
+  .sky.golden { background: #5A3F63; background-image: linear-gradient(to bottom, #1D2C5C, #5B4372 48%, #A8604F 88%, #B8743F); }
+  .sky.night { background: #0A1838; background-image: linear-gradient(to bottom, #050B1E, #0C1E47 65%, #17326A); }
+  .sky.night.dull { background-image: linear-gradient(to bottom, #0A101E, #17243D 65%, #223250); }
+  .sky.night .stars { display: block; }
+  .sky.night.dull .stars { opacity: 0.25; }
+
+  /* Weather icons are drawn here instead of emoji, so they match everywhere */
+  .wi { display: inline-block; width: 1em; height: 1em; vertical-align: -0.12em; overflow: visible; }
+  .wx-now .icon .wi { width: 1.12em; height: 1.12em; vertical-align: top; }
+  .cell .ic { height: 3.96vw; line-height: 3.96vw; }
+  .cell .ic .wi { display: block; margin: 0 auto; width: 3.96vw; height: 3.96vw; }
+
+  /* Cards: each takes a wash of its own calendar color (set inline) over deep navy */
+  .ev, .cd, .game, .daily { background-color: #111824; box-shadow: inset 0 1px 0 rgba(255,255,255,0.07); }
+  .ev { position: relative; }
+  .ev .time { color: #E3E9F3; }
+  .ev .time .end, .today .ev.allday .time .end { color: #94A1B7; }
+  .today .ev.allday .time { color: #B4BFD0; }
+  .ev .title { color: #FFFFFF; }
+  .ev .meta { color: #A3AFC2; }
+  .ev.now { background-color: #1A2436; }
+  .ev.now .time .end { color: #C3CDDD; }
+  .ev.now .bar { -webkit-animation: breathe 5s ease-in-out infinite; animation: breathe 5s ease-in-out infinite; }
+  .daily { background-image: linear-gradient(to bottom, #172135, #0E1420); }
+  .cell .lbl { color: #9BA8BD; }
+  .cell .lo { color: #8894A8; }
+  .cd .n { color: #FFFFFF; }
+  .cd .n small, .game .gw { color: #A3AFC2; }
+  .cd .what { color: #DCE3EE; }
+  .game .logos img, .game .logos .tbd, .game .logos .txt { box-shadow: 0 0 0 0.16vw rgba(255,255,255,0.14); }
+
+  /* Headings */
+  .section h2 { font-size: 2.6vw; line-height: 1.85vw; letter-spacing: 0; text-transform: none; color: #FFFFFF; }
+  .section h2 .sub { font-size: 1.6vw; color: #8F9CB2; letter-spacing: 0; }
+  .section h2 .open { line-height: 2vw; color: #8CC4FF; }
+  li.dayhead { font-size: 2.2vw; line-height: 1.7vw; letter-spacing: 0; text-transform: none; color: #FFFFFF; }
+  li.dayhead span { font-size: 1.5vw; color: #8F9CB2; letter-spacing: 0; }
+  .fade .hint { background: #22304A; color: #DCE6F5; }
+
+  /* Banners */
+  .banner { box-shadow: inset 0 1px 0 rgba(255,255,255,0.1); }
+  .banner .bi { line-height: 1; }
+  .banner .bi .wi { vertical-align: -0.1em; }
+  .banner.moderate { background-image: linear-gradient(to right, #5A4310, #2C230D); }
+  .banner.severe { background-image: linear-gradient(to right, #6E3012, #35190D); }
+  .banner.extreme { background-image: linear-gradient(to right, #751632, #380D1A); }
+  .banner.trash { background-image: linear-gradient(to right, #1B4D30, #0E2417); }
+  .banner.flight { background-image: linear-gradient(to right, #1A4278, #0E1F36); }
+
+  /* Full calendar and flight map */
+  #cal .chead .mt { font-size: 3.6vw; line-height: 3.6vw; }
+  #cal .agenda h3 { font-size: 2.8vw; line-height: 2.4vw; }
+  #cal .agenda h3 span { line-height: 1.8vw; margin-top: 0.4vw; }
+  #cal .btn, #cal .seg { background: #1B2740; box-shadow: inset 0 1px 0 rgba(255,255,255,0.09); }
+  #cal .seg span { color: #A9B6CC; }
+  #cal .seg span.on, #cal .day.today .dn { background: #8CC4FF; color: #04101F; }
+  #cal .day, #cal .wcol { background: #0D131E; box-shadow: inset 0 1px 0 rgba(255,255,255,0.05); }
+  #cal .day.sel { background: #17243A; box-shadow: inset 0 0 0 2px #8CC4FF; }
+  #cal .wcol.today { background: #142034; background-image: linear-gradient(to bottom, #1B3054, #101826 60%); box-shadow: inset 0 0 0 2px #4C78B4; }
+  #cal .wcol .wh, #cal .wk.names div, #cal .day .more { color: #8F9CB2; }
+  #cal .wcol .wh b { font-size: 3.2vw; line-height: 3.1vw; color: #FFFFFF; }
+  #cal .wcol.today .wh b { color: #8CC4FF; }
+  #cal .day .cchip { border-radius: 0.2vw; }
+  #cal .wev { background-color: #131B29; }
+  #cal .wev .wt { color: #B4C0D3; }
+  #cal .wcol .none, #cal .agenda .note, .empty { color: #8F9CB2; }
+  #cal, #fmap { -webkit-animation: appear 0.28s ease-out; animation: appear 0.28s ease-out; }
+
+  @-webkit-keyframes settle { from { opacity: 0.55; } to { opacity: 1; } }
+  @keyframes settle { from { opacity: 0.55; } to { opacity: 1; } }
+  @-webkit-keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+  @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+  @-webkit-keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+  /* ===== END LOOK ===== */
+
   /* Night dimming: a black layer over everything. Tap to brighten briefly. */
   #dim { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #000; opacity: 0; pointer-events: none; -webkit-transition: opacity 2s; transition: opacity 2s; }
 
@@ -260,20 +371,31 @@
     .left { -webkit-flex: 0 0 auto; flex: 0 0 auto; border-right: 0; border-bottom: 1px solid #222B3A; padding: 0 0 2.4vw; }
     .right { padding: 2.4vw 0 0; min-height: 0; }
     .clock { font-size: 20.9vw; } .clock .ampm { font-size: 5.22vw; }
-    .date { font-size: 4.6vw; }
-    .wx-now { margin-top: 2vw; }
+    .clock .ampm { font-size: 3.2vw; }
+    .date { font-size: 4.6vw; line-height: 5vw; }
+    .left { background-image: none; }
     .status { display: none; }
   }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <linearGradient id="gSun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE27A"/><stop offset="1" stop-color="#FFA726"/></linearGradient>
+  <linearGradient id="gMoon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF6D6"/><stop offset="1" stop-color="#E3CB8A"/></linearGradient>
+  <linearGradient id="gCloud" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B4C3D9"/></linearGradient>
+  <linearGradient id="gGray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D3DCE9"/><stop offset="1" stop-color="#8798B2"/></linearGradient>
+</defs></svg>
 <div id="app">
   <div class="left">
     <div class="clock" id="clock"></div>
     <div class="date" id="date"></div>
     <div class="second-clock" id="clock2"></div>
-    <div class="wx-now" id="wxNow"></div>
-    <div class="hourly" id="hourly"></div>
+    <div class="sky" id="sky">
+      <svg class="stars" viewBox="0 0 386 220" preserveAspectRatio="xMidYMid slice"><g fill="#FFFFFF"><circle cx="22" cy="14" r="0.8"/><circle cx="58" cy="78" r="0.6"/><circle cx="96" cy="10" r="1"/><circle cx="131" cy="86" r="0.7"/><circle cx="168" cy="18" r="0.6"/><circle cx="205" cy="8" r="0.9"/><circle cx="238" cy="72" r="0.6"/><circle cx="262" cy="20" r="0.7"/><circle cx="291" cy="82" r="0.9"/><circle cx="318" cy="16" r="1.1"/><circle cx="342" cy="46" r="0.7"/><circle cx="352" cy="78" r="0.6"/><circle cx="368" cy="24" r="0.9"/><circle cx="374" cy="60" r="0.6"/></g></svg>
+      <svg class="hills" viewBox="0 0 386 110" preserveAspectRatio="none"><path d="M0 44C50 22 96 20 150 36S262 52 306 30 366 20 386 26V110H0Z" fill="#04102A" opacity="0.22"/><path d="M0 72C60 50 120 58 178 70S300 78 386 52V110H0Z" fill="#04102A" opacity="0.34"/></svg>
+      <div class="wx-now" id="wxNow"></div>
+      <div class="hourly" id="hourly"></div>
+    </div>
     <div class="daily" id="daily"></div>
     <div class="countdowns" id="countdowns"></div>
     <div class="status" id="status"></div>
@@ -366,7 +488,7 @@ function renderClock(now) {
   if (SETTINGS.use24h) html = two(h) + ':' + two(m);
   else {
     var ap = h < 12 ? 'AM' : 'PM'; var h12 = h % 12; if (h12 === 0) h12 = 12;
-    html = h12 + ':' + two(m) + '<span class="ampm">' + ap + '</span>';
+    html = '<span class="tm">' + h12 + ':' + two(m) + '</span><span class="ampm">' + ap + '</span>';
   }
   $('clock').innerHTML = html;
   $('date').innerHTML = DAYS[now.getDay()] + ', ' + MONTHS[now.getMonth()] + ' ' + now.getDate() +
@@ -396,6 +518,9 @@ function renderClock2(now) {
 }
 
 /* ---------- banners ---------- */
+var ICON_WARN = '<svg class="wi" viewBox="0 0 24 24"><path d="M12 2.5L23 21.5H1Z" fill="#FFC94D" stroke="#FFC94D" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 9v6M12 18.2v.1" stroke="#3A2800" stroke-width="2.2" stroke-linecap="round"/></svg>';
+var ICON_BIN = '<svg class="wi" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4h5v3M6 7l1 14h10l1-14M10 11v6M14 11v6" fill="none" stroke="#8FE3B0" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+var ICON_PLANE = '<svg class="wi" viewBox="0 0 24 24"><path d="M21.5 2.5c-1-1-2.700-.7-3.700.3L14 6.600 4.5 4 3 5.5l7.700 4.400-3.9 3.9-2.9-.4L2.700 14.600l3.800 2.9 2.9 3.800 1.2-1.2-.4-2.9 3.9-3.9L18.5 21l1.5-1.5L17.400 10l3.800-3.800c1-1 1.300-2.700.3-3.700Z" fill="#FFFFFF"/></svg>';
 function trashName(t) {
   if (/gelb|wertstoff|leichtverpack|yellow/i.test(t)) return 'Yellow bags';
   if (/papier|paper/i.test(t)) return 'Paper';
@@ -418,7 +543,7 @@ function renderBanners(now) {
       if (ex) when += ' \u2013 ' + (+startOfDay(ex) === +startOfDay(on) ? '' : dayWord(ex, now)) + fmtTime(ex);
     } else if (ex) when = 'Until ' + dayWord(ex, now) + fmtTime(ex);
     var name = a.event.charAt(0).toUpperCase() + a.event.slice(1).toLowerCase();
-    html += '<div class="banner ' + esc(a.severity || 'moderate') + '"><span class="bi">&#9888;&#65039;</span><div>' +
+    html += '<div class="banner ' + esc(a.severity || 'moderate') + '"><span class="bi">' + ICON_WARN + '</span><div>' +
       esc(name) + (a.watch ? ' watch' : ' warning') + '<small>' + esc(when) + '</small></div></div>';
   }
   // Trash: evening before, and the morning of
@@ -432,9 +557,9 @@ function renderBanners(now) {
     if (+d === +tomorrow && now.getHours() >= SETTINGS.trashEveningFrom && tonight.indexOf(nm) < 0) tonight.push(nm);
     if (+d === +today && now.getHours() < 12 && todayList.indexOf(nm) < 0) todayList.push(nm);
   }
-  if (tonight.length) html += '<div class="banner trash"><span class="bi">&#128465;&#65039;</span><div>Tonight: put out ' +
+  if (tonight.length) html += '<div class="banner trash"><span class="bi">' + ICON_BIN + '</span><div>Tonight: put out ' +
     esc(tonight.join(' + ')) + '</div></div>';
-  if (todayList.length) html += '<div class="banner trash"><span class="bi">&#128465;&#65039;</span><div>Pickup today: ' +
+  if (todayList.length) html += '<div class="banner trash"><span class="bi">' + ICON_BIN + '</span><div>Pickup today: ' +
     esc(todayList.join(' + ')) + '</div></div>';
   html = flightBanners(now) + html;
   if (state.html.banners !== html) { state.html.banners = html; $('banners').innerHTML = html; }
@@ -508,7 +633,7 @@ function flightBanners(now) {
     else status = 'Landed ' + fmtTime(st.eta) + (f.fa && f.fa.baggage ? ' &middot; bags ' + esc(f.fa.baggage) : '');
     var bar = st.pct != null ? '<span class="fbar"><i style="width:' + Math.round(st.pct * 100) + '%"></i></span>' : ' &middot; ';
     var chip = st.chip ? '<span class="chip ' + st.chip[0] + '">' + st.chip[1] + '</span>' : '';
-    html += '<div class="banner flight" data-flight="' + i + '"><span class="bi">&#9992;&#65039;</span><div><b>' + esc(f.who) + '</b> ' +
+    html += '<div class="banner flight" data-flight="' + i + '"><span class="bi">' + ICON_PLANE + '</span><div><b>' + esc(f.who) + '</b> ' +
       esc(f.from) + bar + esc(f.to) + chip + '<small>' + status + '</small></div></div>';
   }
   return html;
@@ -666,7 +791,7 @@ function renderGames(now) {
         : (g.e.sportName ? '' : '<span class="tbd">TBD</span>');
       badge = '<span class="logos"><img src="' + esc(g.e.logoUs) + '" alt="">' + (themHtml ? '<span class="vs">' + (g.e.away ? 'at' : 'vs') + '</span>' + themHtml : '') + '</span>';
     } else badge = '<span class="gi">' + g.e.sport + '</span>';
-    html += '<div class="game" style="border-left-color:' + (cm[order[i]] || '#8A96A8') + '">' + badge + '<div>' +
+    html += '<div class="game" style="border-left-color:' + (cm[order[i]] || '#8A96A8') + ';' + wash(cm[order[i]], 0.27) + '">' + badge + '<div>' +
       '<div class="gt">' + esc(g.e.title) + '</div><div class="gw">' + (g.e.sportName ? g.e.sport + ' ' + esc(g.e.sportName) + ' &middot; ' : '') + (live ? '<b style="color:#FF7A6B">' + when + '</b>' : esc(when)) +
       (tv.length > 1 ? ' &middot; ' + esc(tv[tv.length - 1]) : '') + '</div></div></div>';
   }
@@ -706,6 +831,13 @@ function eventColors(e, pm) {
     for (i = 0; i < e.people.length; i++) out.push((pm[e.people[i]] || { color: '#8A96A8' }).color);
   }
   return out;
+}
+
+// A soft wash of a calendar's color, laid over the card from its colored edge
+function wash(hex, a) {
+  var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex || '') || [0, '8A', '96', 'A8'];
+  var c = parseInt(m[1], 16) + ',' + parseInt(m[2], 16) + ',' + parseInt(m[3], 16);
+  return 'background-image:linear-gradient(to right,rgba(' + c + ',' + a + '),rgba(' + c + ',' + (a * 0.22).toFixed(3) + ') 75%);';
 }
 
 function eventsForDay(day) {
@@ -768,7 +900,7 @@ function eventHTML(item, day, now, pm) {
   }
   if (!e.allDay && item.en > now) cls += ' upcoming';
   if (e.allDay) cls += ' allday';
-  return '<li class="' + cls + '"><div class="bar">' + bar + '</div>' +
+  return '<li class="' + cls + '" style="' + wash(cols[0], / now/.test(cls) ? 0.36 : 0.27) + '"><div class="bar">' + bar + '</div>' +
     '<div class="time">' + timeCell(item, day) + '</div>' +
     '<div class="body"><div class="title">' + (e.sport ? e.sport + ' ' : '') + esc(e.title) + '</div>' +
     (meta ? '<div class="meta">' + meta + '</div>' : '') + '</div></li>';
@@ -831,7 +963,7 @@ function renderWeek() {
       if (it.e.allDay) t = 'All day';
       else if (it.s < d) t = 'Until ' + fmtTime(it.en);
       else t = fmtTime(it.s);
-      html += '<div class="wev" style="border-left-color:' + cols[0] + '"><div class="wt">' + t + '</div><div class="wn">' + esc(stripLeadEmoji(it.e.title)) + '</div></div>';
+      html += '<div class="wev" style="border-left-color:' + cols[0] + ';' + wash(cols[0], 0.3) + '"><div class="wt">' + t + '</div><div class="wn">' + esc(stripLeadEmoji(it.e.title)) + '</div></div>';
     }
     if (!items.length) html += '<div class="none">&mdash;</div>';
     html += '</div>';
@@ -871,7 +1003,7 @@ function renderCal() {
       c = '<div class="dn">' + d.getDate() + '</div>';
       for (j = 0; j < items.length && j < 3; j++) {
         cols = eventColors(items[j].e, pm);
-        c += '<div class="cchip" style="border-left-color:' + cols[0] + '">' + esc(stripLeadEmoji(items[j].e.title)) + '</div>';
+        c += '<div class="cchip" style="border-left-color:' + cols[0] + ';' + wash(cols[0], 0.3) + '">' + esc(stripLeadEmoji(items[j].e.title)) + '</div>';
       }
       if (items.length > 3) c += '<div class="more">+' + (items.length - 3) + ' more</div>';
       html += '<div class="' + cell + '" data-day="' + d.getTime() + '">' + c + '</div>';
@@ -1027,7 +1159,7 @@ function renderCountdowns(now, pm) {
     if (days === 1) { num = '1'; unit = 'day'; }
     else { num = '' + days; unit = 'days'; }
     var accent = e.boarding ? '#C08A5B' : eventColors(e, pm)[0];
-    items.push({ s: s, html: '<div class="cd" style="border-left-color:' + accent + '">' +
+    items.push({ s: s, html: '<div class="cd" style="border-left-color:' + accent + ';' + wash(accent, 0.27) + '">' +
       '<div class="n">' + num + (unit ? '<small>' + unit + '</small>' : '') + '</div>' +
       '<div class="what">' + countdownIcon(e, s, en) + ' ' + esc(stripLeadEmoji(e.title)) + '</div></div>' });
   }
@@ -1062,17 +1194,50 @@ function renderEvents(now) {
 }
 
 /* ---------- weather (Open-Meteo, no key) ---------- */
+var CLOUD = 'M17 45a10.5 10.5 0 0 1 .8-21A15.5 15.5 0 0 1 47.5 21.5 12 12 0 0 1 47 45Z';
+function svg(inner) { return '<svg class="wi" viewBox="0 0 64 64">' + inner + '</svg>'; }
+function cloud(fill, tf) { return '<path d="' + CLOUD + '" fill="url(#' + fill + ')"' + (tf ? ' transform="' + tf + '"' : '') + '/>'; }
+function sunAt(x, y, r) {
+  var out = '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="url(#gSun)"/><g stroke="#FFC247" stroke-width="' + (r * 0.24).toFixed(1) + '" stroke-linecap="round">', i, a;
+  for (i = 0; i < 8; i++) {
+    a = i * Math.PI / 4;
+    out += '<path d="M' + (x + Math.cos(a) * r * 1.4).toFixed(1) + ' ' + (y + Math.sin(a) * r * 1.4).toFixed(1) +
+      'L' + (x + Math.cos(a) * r * 1.8).toFixed(1) + ' ' + (y + Math.sin(a) * r * 1.8).toFixed(1) + '"/>';
+  }
+  return out + '</g>';
+}
+function moonAt(tf) { return '<path d="M39 10A22 22 0 1 0 55 43 18 18 0 0 1 39 10Z" fill="url(#gMoon)"' + (tf ? ' transform="' + tf + '"' : '') + '/>'; }
+function drops(list) {
+  var out = '<g stroke="#6DB8FF" stroke-width="3.2" stroke-linecap="round">', i;
+  for (i = 0; i < list.length; i++) out += '<path d="M' + list[i] + ' 49l-3 8"/>';
+  return out + '</g>';
+}
+function flakes(list) {
+  var out = '<g fill="#FFFFFF">', i;
+  for (i = 0; i < list.length; i++) out += '<circle cx="' + list[i] + '" cy="' + (i % 2 ? 58 : 51.5) + '" r="2.5"/>';
+  return out + '</g>';
+}
+var UP = 'translate(0 -4)';
 function wxIcon(code, isDay) {
-  if (code === 0) return isDay === 0 ? '&#127769;' : '&#9728;&#65039;';
-  if (code === 1) return isDay === 0 ? '&#127769;' : '&#127780;&#65039;';
-  if (code === 2) return '&#9925;';
-  if (code === 3) return '&#9729;&#65039;';
-  if (code === 45 || code === 48) return '&#9729;&#65039;';   // fog: plain cloud (Apple's fog emoji looks like a gray square)
-  if (code >= 51 && code <= 57) return '&#127782;&#65039;';
-  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return '&#127783;&#65039;';
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return '&#127784;&#65039;';
-  if (code >= 95) return '&#9928;&#65039;';
-  return '&#9729;&#65039;';
+  var night = isDay === 0;
+  if (code === 0) return svg(night ? moonAt() : sunAt(32, 32, 14));
+  if (code === 1) return svg((night ? moonAt('translate(4 -3) scale(.9)') : sunAt(31, 27, 13)) + cloud('gCloud', 'translate(26 30) scale(.58)'));
+  if (code === 2) return svg((night ? moonAt('translate(21 -4) scale(.66)') : sunAt(43, 20, 10)) + cloud('gCloud', 'translate(-3 9)'));
+  if (code === 45 || code === 48) return svg(cloud('gGray', UP) + '<g stroke="#C3CEDD" stroke-width="3.2" stroke-linecap="round"><path d="M14 49H50M20 56H44"/></g>');
+  if (code >= 51 && code <= 57) return svg((night ? moonAt('translate(23 -5) scale(.6)') : sunAt(45, 17, 9)) + cloud('gCloud', 'translate(-3 2)') + drops([22, 37]));
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return svg(cloud('gGray', UP) + drops([20, 33, 46]));
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return svg(cloud('gCloud', UP) + flakes([18, 28, 38, 48]));
+  if (code >= 95) return svg(cloud('gGray', UP) + drops([18, 50]) + '<path d="M35 37L24 51H32L28 63 42 47H34L39 37Z" fill="#FFD24A"/>');
+  return svg(cloud('gCloud', 'translate(0 2)'));
+}
+// Which painted sky goes with this weather and light
+function skyClass(code, isDay, nearSunriseOrSet) {
+  if (code >= 95) return 'storm';
+  if (isDay === 0 && !(nearSunriseOrSet && code <= 2)) return 'night' + (code > 2 ? ' dull' : '');
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+  if (code >= 51) return 'wet';
+  if (code >= 3) return 'cloudy';
+  return nearSunriseOrSet ? 'golden' : 'clear';
 }
 function wxText(code) {
   var t = { 0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Cloudy',45:'Fog',48:'Freezing fog',
@@ -1112,6 +1277,9 @@ function renderWeather(now) {
   $('wxNow').innerHTML = '<div class="icon">' + wxIcon(c.weather_code, c.is_day) + '</div>' +
     '<div class="temp">' + Math.round(c.temperature_2m) + '&deg;</div>' +
     '<div class="desc"><b>' + wxText(c.weather_code) + '</b><br>H ' + hi + '&deg; &middot; L ' + lo + '&deg;</div>';
+
+  var at = hr.time.indexOf(hourKey(now)), turning = at > 0 && (hr.is_day[at - 1] !== hr.is_day[at] || hr.is_day[at + 1] !== hr.is_day[at]);
+  $('sky').className = 'sky on ' + skyClass(c.weather_code, c.is_day, turning);
 
   // Next 6 hours, starting with the coming hour
   var start = hr.time.indexOf(hourKey(new Date(now.getTime() + 3600e3)));
