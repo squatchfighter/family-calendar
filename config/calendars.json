@@ -1,7 +1,6 @@
 {
   "siteUrl": "https://squatchfighter.github.io/family-calendar/",
   "daysAhead": 90,
-  "lock": false,
   "home": {
     "lat": 49.5132524,
     "lon": 7.5815518,

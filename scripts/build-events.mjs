@@ -8,7 +8,6 @@
 import fs from 'node:fs/promises';
 import IcalExpander from 'ical-expander';
 import { createHash } from 'node:crypto';
-import { lock, unlock } from './lock.mjs';
 
 const CONFIG_PATH = process.env.CONFIG_PATH || 'config/calendars.json';
 const SCHOOL_PATH = process.env.SCHOOL_PATH || 'config/school.json';
@@ -20,17 +19,7 @@ const now = new Date();
 const rangeStart = new Date(now.getTime() - (cfg.daysBack || 31) * 864e5);   // past month too, for the calendar view
 const rangeEnd = new Date(now.getTime() + (cfg.daysAhead || 90) * 864e5);
 const people = cfg.people;
-// Private settings: the CALENDAR_LINKS secret holds a full copy of config/calendars.json from before
-// the links and the exact home position were taken out of this public repo.
-let privateCfg = {};
-if (process.env.CALENDAR_LINKS) {
-  try {
-    privateCfg = JSON.parse(process.env.CALENDAR_LINKS);
-    console.log('OK   CALENDAR_LINKS secret read');
-  } catch { console.log('FAIL CALENDAR_LINKS secret: not a complete copy of the file'); }
-}
-const privateLinks = Object.fromEntries((privateCfg.calendars || []).filter(c => c.url).map(c => [c.name, c.url]));
-const home = privateCfg.home || cfg.home || { lat: 49.5158, lon: 7.5844 };
+const home = cfg.home || { lat: 49.5158, lon: 7.5844 };
 
 const pad = n => String(n).padStart(2, '0');
 const normTitle = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -47,10 +36,8 @@ async function getJSON(url) { return JSON.parse(await getText(url)); }
 
 async function fetchPrevious() {
   if (!cfg.siteUrl) return null;
-  try {
-    const p = await getJSON(cfg.siteUrl.replace(/\/?$/, '/') + 'events.json?ts=' + Date.now());
-    return p.locked ? unlock(p, process.env.WALL_PASSCODE) : p;
-  } catch { console.log('WARN could not read the last published data'); return null; }
+  try { return await getJSON(cfg.siteUrl.replace(/\/?$/, '/') + 'events.json?ts=' + Date.now()); }
+  catch { return null; }
 }
 const previous = await fetchPrevious();
 
@@ -130,21 +117,13 @@ async function loadIcs(url) {
 let all = [];
 const calColors = {};
 // Calendars without a link yet are simply left out until one is added
-// Links come from the CALENDAR_LINKS secret; the config is only the fallback
-const activeCals = cfg.calendars
-  .map(c => ({ ...c, url: (c.trash ? c.url : privateLinks[c.name] || c.url || '').trim() }))
-  .filter(c => !c.url.startsWith('PASTE_'));
-console.log(`     ${activeCals.filter(c => !c.trash && privateLinks[c.name]).length} of ${activeCals.filter(c => !c.trash).length} calendar links are from the secret`);
+const activeCals = cfg.calendars.filter(c => c.url && !c.url.startsWith('PASTE_'));
 // Private "Flights" Google calendar (secret iCal link kept in the FLIGHTS_CAL_URL repo secret).
 // Its events only feed the flight tracker; they are not listed on the day lists.
 if (process.env.FLIGHTS_CAL_URL) activeCals.push({ name: 'Flights', url: process.env.FLIGHTS_CAL_URL.trim(), person: 'family', flightsOnly: true, color: '#4F7DF3' });
 for (const cal of activeCals) {
   try {
-    if (!cal.url) throw new Error('no link in the CALENDAR_LINKS secret');
-    const ics = await loadIcs(cal.url).catch(err => {
-      // This log is public: never let a link reach it
-      throw new Error(/^HTTP \d+$/.test(err.message) ? err.message : 'could not load the feed');
-    });
+    const ics = await loadIcs(cal.url);
     if (!ics.includes('BEGIN:VCALENDAR')) throw new Error('Not a calendar feed');
     calColors[cal.name] = cal.color || feedColor(ics);
     const evs = readEvents(ics, cal);
@@ -517,7 +496,7 @@ try {
   let privateFlights = [];
   if (process.env.FLIGHTS_JSON) {
     try { const pj = JSON.parse(process.env.FLIGHTS_JSON); privateFlights = Array.isArray(pj) ? pj : (pj.flights || []); }
-    catch (err) { console.log('FAIL FLIGHTS_JSON secret: not valid JSON'); }
+    catch (err) { console.log('FAIL FLIGHTS_JSON secret: ' + err.message); }
   }
   // Free usage check every run when a key is set: confirms the key works and shows this month's spend in the log
   if (process.env.FLIGHTAWARE_API_KEY) await faBudgetOk(process.env.FLIGHTAWARE_API_KEY);
@@ -552,7 +531,7 @@ try {
         const r = await getJSON('https://api.adsb.lol/v2/callsign/' + callsign);
         const ac = (r.ac || []).find(a => a.lat != null);
         if (ac) out.pos = { lat: ac.lat, lon: ac.lon, gs: ac.gs, alt: ac.alt_baro, at: new Date((r.now || Date.now()) - (ac.seen_pos || 0) * 1000).toISOString() };
-      } catch (err) { console.log('FAIL flight position: ' + err.message); }
+      } catch (err) { console.log('FAIL flight ' + f.flight + ': ' + err.message); }
     }
     // Status and estimated times from FlightAware AeroAPI (optional; needs FLIGHTAWARE_API_KEY secret)
     const faKey = process.env.FLIGHTAWARE_API_KEY;
@@ -596,9 +575,9 @@ try {
             }
           }
         }
-      } catch (err) { console.log('FAIL FlightAware: ' + err.message); if (prev && prev.fa) out.fa = prev.fa; }
+      } catch (err) { console.log('FAIL FlightAware ' + f.flight + ': ' + err.message); if (prev && prev.fa) out.fa = prev.fa; }
     } else if (prev && prev.fa) out.fa = prev.fa;
-    if (!out.from || !out.to) { console.log('SKIP a flight: no route (add e.g. FRA–IAD to the event title)'); continue; }
+    if (!out.from || !out.to) { console.log('SKIP flight ' + f.flight + ': no route (add e.g. FRA–IAD to the event title)'); continue; }
     out.fromPos = await airportPos(out.from); out.toPos = await airportPos(out.to);
     out.source = f.source;
     flightsOut.push(out);
@@ -634,10 +613,6 @@ const output = {
   travelCache: cache
 };
 await fs.mkdir(OUT_PATH.replace(/\/[^/]+$/, ''), { recursive: true });
-// "lock" in the config turns the lock on. With it on, a missing or short passcode stops the build
-// (the last published data stays up) instead of publishing the calendar in the open.
-const locked = lock(output, process.env.WALL_PASSCODE, !cfg.lock);
-await fs.writeFile(OUT_PATH, JSON.stringify(cfg.lock ? locked : output));
-console.log(cfg.lock ? 'OK   Data file locked' : `     Lock is off; WALL_PASSCODE is ${locked ? 'ready' : 'missing or too short'}`);
+await fs.writeFile(OUT_PATH, JSON.stringify(output));
 console.log(`Wrote ${merged.length} events (${all.length - merged.length} duplicates merged), ` +
   `${merged.filter(e => e.leaveBy).length} with leave-by times, to ${OUT_PATH}`);
