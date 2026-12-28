@@ -60,6 +60,10 @@
   // Who holds the view-only link, in the family's own words. It travels in the link, never in this site.
   let viewers = null; try { viewers = decodeURIComponent((/&for=([^&]+)/.exec(location.hash) || [])[1] || '').slice(0, 40) || store.get('for'); } catch { } if (viewers) store.set('for', viewers);
   let starting = mode === 'fam' && !P.on && !store.get('started');
+  // A page inside another app, or a browser that keeps nothing, forgets who someone is. Safari itself always names itself.
+  const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent), inApp = (iOS && !navigator.standalone && !/Safari\//.test(navigator.userAgent)) || /; wv\)|FBAN|FBAV|Instagram/.test(navigator.userAgent);
+  const keeps = (() => { try { localStorage.setItem('ski.t', '1'); localStorage.removeItem('ski.t'); return true; } catch { return false; } })();
+  const forgets = inApp ? `You’re inside another app, which can forget you. Open this page in ${iOS ? 'Safari' : 'your browser'} instead: look for its compass or share button.` : keeps ? '' : 'This browser can’t remember you. Turn off private browsing, then open the map again.';
   // Many phones have no Sasquatch emoji yet, so this one is drawn here and looks the same everywhere.
   const SQ = '\u{1FAC8}', SQUATCH = '<svg class="sq" viewBox="0 0 48 48" aria-hidden="true"><path fill="#5b3a22" d="M3 48c0-8 3-13 8-15l-3-1 3-3-3-2 3-3-2-3 3-2-1-4 4-1 0-4 4 1 2-5 3 3 3-4 2 4 4-2 1 5 4 0 0 4 4 2-2 3 3 3-3 3 3 2-3 3 3 1c5 2 7 8 7 15z"/><path fill="#7a5233" d="M8 48c1-6 3-9 6-11l2 4 3-3 2 5 3-4 3 4 2-5 3 3 2-4c3 2 5 5 6 11z"/><path fill="#d9a878" d="M15 20c0-5 4-6 9-4 5-2 9-1 9 4 0 3-1 5-1 7 0 5-4 8-8 8s-8-3-8-8c0-2-1-4-1-7z"/><path stroke="#5b3a22" stroke-width="2.4" stroke-linecap="round" d="m17 18 5 1.500m9-1.500-5 1.500"/><circle cx="20" cy="23" r="1.900" fill="#1c120a"/><circle cx="28" cy="23" r="1.900" fill="#1c120a"/><path fill="#a97448" d="M21.500 27q2.500-2.500 5 0-2.500 2-5 0z"/><path fill="none" stroke="#1c120a" stroke-width="1.700" stroke-linecap="round" d="M19.500 30q4.500 3.500 9 0"/></svg>';
   const pic = e => e === SQ ? SQUATCH : esc(e), say = e => e === SQ ? 'Sasquatch' : e;
@@ -346,7 +350,7 @@
   map.on('dragstart', unfollow);
   map.getContainer().addEventListener('touchstart', e => { if (e.touches.length > 1) unfollow(); }, { passive: true });
   map.getContainer().addEventListener('wheel', unfollow, { passive: true });
-  function buttons() { const b = $('#me'); b.classList.toggle('on', !!me && follow); b.classList.toggle('paused', !me || !follow); b.querySelector('b').textContent = me ? 'Follow me' : 'Where am I?'; $('#go').textContent = mode === 'view' ? 'Show everyone' : routing ? 'Stop the directions' : 'Back to the gondola'; $('#me').hidden = mode === 'view'; const sb = $('#shareb'); sb.hidden = mode !== 'fam'; const sh = P.on ? pic(P.emoji) + ' Sharing' : 'Share'; if (sb._h !== sh) { sb.innerHTML = sh; sb._h = sh; } sb.classList.toggle('live', P.on); $('#go').classList.toggle('end', routing); document.body.classList.toggle('go', !!nav() && (routing ? !panel : true)); document.body.classList.toggle('pick', !!picked()); for (const x of document.querySelectorAll('#bar [data-p]')) x.classList.toggle('sel', panel === x.dataset.p); }
+  function buttons() { const b = $('#me'); b.classList.toggle('on', !!me && follow); b.classList.toggle('paused', !me || !follow); b.querySelector('b').textContent = me ? 'Follow me' : 'Where am I?'; $('#go').textContent = mode === 'view' ? 'Show everyone' : routing ? 'Stop the directions' : 'Back to the gondola'; $('#me').hidden = mode === 'view'; const sb = $('#shareb'); sb.hidden = mode !== 'fam'; const ow = ownState(), sh = P.on ? pic(P.emoji) + (ow ? ' Not sent' : ' Sharing') : 'Share'; if (sb._h !== sh) { sb.innerHTML = sh; sb._h = sh; } sb.classList.toggle('live', P.on && !ow); sb.classList.toggle('stuck', !!(P.on && ow)); $('#go').classList.toggle('end', routing); document.body.classList.toggle('go', !!nav() && (routing ? !panel : true)); document.body.classList.toggle('pick', !!picked()); for (const x of document.querySelectorAll('#bar [data-p]')) x.classList.toggle('sel', panel === x.dataset.p); }
   $('#me').onclick = () => { follow = true; if (watch == null || denied || !me) locate(true); if (me) { if (panel && !routing && !isTo()) close(); frame(true); } buttons(); };
   const whole = d => { const s = innerWidth >= 700 ? 0 : Math.min($('#sheet').offsetHeight, Math.max(90, innerHeight - (home ? 112 : 70) - 230)), o = { paddingTopLeft: [6, home ? 112 : 70], paddingBottomRight: [home ? 96 : 6, s + 14] }; d ? map.flyToBounds(RESORT, { ...o, duration: d }) : map.fitBounds(RESORT, o); };
   $('#all').onclick = () => { unfollow(); follow = false; if (innerWidth < 700 && $('#sheet').offsetHeight > innerHeight * 0.4) setTuck(true); whole(0.7); }; // a tall menu would cover the resort
@@ -361,11 +365,12 @@
     P.sent = Date.now(); P.at = me.p;
     try {
       const a = await svc('/here', { id: pid, data: await seal({ n: P.name, p: me.p.map(x => +x.toFixed(5)), a: Math.round(me.acc) }) }, last);
-      if (a.status === 409) { P.on = false; store.set('share', null); draft.msg = 'Your emoji is on another phone now. Pick one to share again.'; show('share'); }
+      if (a.status === 409) { P.on = false; P.moved = P.emoji; store.set('share', null); paintMe(); buttons(); if (!panel && !routing) render(); }
       if (!P.on && a.status === 200) await svc('/stop', { id: pid }, true);
-      P.bad = a.status !== 200 && a.status !== 409; if (!P.bad) P.ok = Date.now();
-    } catch { P.bad = true; P.sent = Date.now() - 40e3; }
-    if (panel === 'share') render();
+      P.bad = a.status !== 200 && a.status !== 409; if (!P.bad) { P.ok = Date.now(); P.since = 0; } else P.since ||= Date.now();
+    } catch { P.bad = true; P.since ||= Date.now(); P.sent = Date.now() - 40e3; }
+    buttons();
+    if (panel === 'share' || (!panel && !routing)) render();
   }
   let seenN = 0;
   async function look() {
@@ -374,7 +379,7 @@
       const a = await svc('/people'); if (a.status !== 200) throw 0;
       skew = a.now - Date.now(); const list = [];
       for (const x of a.people) try { const d = await unseal(x.data); if (Array.isArray(d.p)) list.push({ e: x.emoji, n: String(d.n || '').slice(0, 24), p: d.p, a: d.a, at: x.at }); } catch { }
-      const first = peopleOK == null; people = list; peopleOK = true; drawPeople();
+      const first = peopleOK == null; people = list; peopleOK = true; drawPeople(); if ($('#nm')) paintForm();
       if (placeT && placeT.who) follower(); else if (panel === 'who') render();
       if (!panel && !routing) render();
       if (mode === 'view' && follow) frame(first || people.length !== seenN); seenN = people.length;
@@ -402,21 +407,31 @@
     return n && n.d < 400 ? 'near the slopes' : 'off the slopes';
   }
   const peopleList = () => people.length ? `<ul>${people.map((x, i) => `<li class="tap ${stale(x.at) ? 'gray' : ''}" data-who="${i}"><span class="face sm">${pic(x.e)}</span><div><strong>${esc(x.n || 'No name')}</strong><span>${esc(whereIs(x.p))}</span></div><span class="tag ${stale(x.at) ? '' : 'o'}">${seen(x.at)}</span></li>`).join('')}</ul>` : '';
-  const draft = { name: P.name, pick: P.emoji, taken: [], all: EMOJI, msg: '', code: false, wait: false };
-  async function loadEmojis() { try { const a = await svc('/emojis', { id: pid }); if (a.status !== 200) throw 0; draft.taken = a.taken; if (a.mine) { P.emoji = a.mine.emoji; P.code = a.mine.code; store.set('emoji', P.emoji); store.set('code', P.code); draft.pick = draft.pick || P.emoji; } else if (P.emoji) { P.emoji = ''; P.code = ''; draft.pick = ''; } if (draft.taken.includes(draft.pick) && !draft.code) draft.pick = ''; draft.err = false; } catch { draft.err = true; } paintForm(); }
+  const draft = { name: P.name, pick: P.emoji, taken: [], all: EMOJI, msg: '', code: false, wait: false, free: [], mine: false, ask: '' };
+  // Someone whose own sharing stopped or isn't getting through sees it here, on the main screen.
+  function ownState() {
+    if (mode !== 'fam') return '';
+    if (P.on) return denied ? ['bad', 'Your location is off, so your family can’t see you. Tap to fix it.', 'loc'] : P.bad && P.since && Date.now() - P.since > 90e3 ? ['bad', `Your spot hasn’t gone out for ${Math.max(2, Math.round((Date.now() - Math.max(P.ok || 0, P.since - 6e4)) / 6e4))} min. No signal? It keeps trying.`, 'share'] : '';
+    return P.moved ? ['off', `${pic(P.moved)} is sharing from another phone now. Tap to share from this one.`, 'share', 1] : P.name ? ['off', 'You’re not sharing your spot. Tap to turn it on.', 'share'] : '';
+  }
+  const ownBar = () => { const o = ownState(); return (o ? `<button class="own ${o[0]}" data-own="${o[2]}">${o[3] ? o[1] : esc(o[1])}</button>` : '') + (mode === 'fam' && forgets ? `<p class="own bad">${esc(forgets)}</p>` : ''); };
+  const nameOf = e => (people.find(x => x.e === e) || {}).n || '';
+  async function loadEmojis() { try { const a = await svc('/emojis', { id: pid }); if (a.status !== 200) throw 0; draft.taken = a.taken; draft.free = a.free || []; if (a.mine) { P.emoji = a.mine.emoji; P.code = a.mine.code; store.set('emoji', P.emoji); store.set('code', P.code); draft.pick = draft.pick || P.emoji; } else if (P.emoji) { P.emoji = ''; P.code = ''; draft.pick = ''; } if (draft.taken.includes(draft.pick) && !draft.code && !draft.mine) draft.pick = ''; draft.err = false; } catch { draft.err = true; } paintForm(); }
   // The form is built once and then only touched up, so the keyboard stays put while someone types.
-  const form = () => `<label class="fld">Your name<input id="nm" maxlength="20" autocomplete="off" autocapitalize="words" autocorrect="off" enterkeyhint="done"></label>
+  const form = () => `${forgets ? `<p class="own bad">${esc(forgets)}</p>` : ''}<div id="bk" hidden><p class="lab">Shared before? Tap yourself</p><div class="crew" id="bkl"></div></div><label class="fld">Your name<input id="nm" maxlength="20" autocomplete="off" autocapitalize="words" autocorrect="off" enterkeyhint="done"></label>
     <p class="lab">Your emoji</p><div class="emo" id="emo"></div>
     <div id="cdw" hidden><label class="fld">Your 4-digit code<input id="cd" inputmode="numeric" maxlength="4" autocomplete="off"></label><p class="mute">Pick your old emoji and type the code from your old screen.</p></div>
-    <p class="mute" id="tkn" hidden>Faded ones are taken. <button class="lnk" data-code>One of them is mine</button></p>`;
+    <p class="mute" id="tkn" hidden>Faded ones are taken. If one is yours, tap it. <button class="lnk" data-code>Use my code</button></p>`;
   function paintForm() {
     const n = $('#nm'); if (!n) return;
     if (n.value !== draft.name && document.activeElement !== n) n.value = draft.name;
-    const h = draft.all.map(e => { const t = draft.taken.includes(e); return `<button data-e="${e}" class="${draft.pick === e ? 'sel' : ''} ${t && !draft.code ? 'gone' : ''}" ${t && !draft.code ? 'disabled' : ''} aria-label="${say(e)}${t ? ', taken' : ''}">${pic(e)}</button>`; }).join('');
+    const h = draft.all.map(e => { const t = draft.taken.includes(e), sel = draft.pick === e; return `<button data-e="${e}" class="${sel ? 'sel' : ''} ${t && !draft.code && !sel ? 'gone' : ''}" ${t && !draft.code && !draft.free.includes(e) ? 'disabled' : ''} aria-label="${say(e)}${t ? ', taken' : ''}">${pic(e)}</button>`; }).join('');
     const g = $('#emo'); if (g._h !== h) { g.innerHTML = h; g._h = h; }
+    const bk = people.filter(x => draft.free.includes(x.e)), bh = bk.map(x => `<button data-back="${esc(x.e)}" class="${draft.mine && draft.pick === x.e ? 'sel' : ''}"><span class="face sm">${pic(x.e)}</span><span>${esc(x.n || 'No name')}<small>${seen(x.at)}</small></span></button>`).join(''), bl = $('#bkl');
+    $('#bk').hidden = !bh || P.on; if (bl._h !== bh) { bl.innerHTML = bh; bl._h = bh; }
     $('#cdw').hidden = !draft.code; $('#tkn').hidden = draft.code || !draft.taken.length;
-    const m = $('#fmsg'); m.hidden = !draft.msg; m.textContent = draft.msg;
-    const b = $('[data-start]'); b.disabled = draft.wait; b.textContent = draft.wait ? 'One moment…' : starting ? 'Share my location' : P.on ? 'Save' : 'Start sharing';
+    const m = $('#fmsg'); m.hidden = !draft.msg && !draft.ask; m.innerHTML = draft.ask ? `${pic(draft.ask)} is taken${nameOf(draft.ask) ? ' by ' + esc(nameOf(draft.ask)) : ''}. Is that you? <button class="lnk" data-yes>Yes, it’s mine</button>` : esc(draft.msg);
+    const b = $('[data-start]'); b.disabled = draft.wait; b.innerHTML = draft.wait ? 'One moment…' : draft.mine && draft.pick ? `Share as ${pic(draft.pick)} ${esc(draft.name || 'you')}` : starting ? 'Share my location' : P.on ? 'Save' : 'Start sharing';
   }
   async function startSharing() {
     draft.name = $('#nm').value.trim().slice(0, 20); draft.msg = '';
@@ -424,16 +439,16 @@
     if (!draft.pick) { draft.msg = 'Pick an emoji first.'; return paintForm(); }
     document.activeElement?.blur?.(); draft.wait = true; paintForm();
     if (!me) locate(true); // asked for right at the tap, so the phone shows its location question now
-    let a; try { a = await svc('/claim', { id: pid, emoji: draft.pick, ...(draft.code ? { code: $('#cd').value.trim() } : {}) }); } catch { a = { status: 0 }; }
+    let a; try { a = await svc('/claim', { id: pid, emoji: draft.pick, ...(draft.code ? { code: $('#cd').value.trim() } : draft.mine ? { mine: true } : {}) }); } catch { a = { status: 0 }; }
     draft.wait = false;
     if (a.status === 200) {
       Object.assign(P, { on: true, name: draft.name, emoji: a.emoji, code: a.code, sent: 0 });
       for (const [k, v] of [['share', '1'], ['started', '1'], ['stopq', null], ['name', P.name], ['emoji', P.emoji], ['code', P.code]]) store.set(k, v);
-      draft.code = false; draft.edit = false; const first = starting; leaveStart(); if (me) { paintMe(); beat(true); } drawPeople();
+      draft.code = false; draft.edit = false; draft.mine = false; draft.ask = ''; P.moved = ''; P.since = 0; P.bad = false; navigator.storage?.persist?.().catch(() => { }); look(); const first = starting; leaveStart(); if (me) { paintMe(); beat(true); } drawPeople();
       if (panel !== 'loc') panel = first ? null : 'share'; render(); if (first && me && follow) frame(true); return;
     }
-    draft.msg = { 409: `Someone already has ${say(draft.pick)}. Pick another one.`, 403: 'That code doesn’t match.', 429: 'Too many wrong codes. Try again in an hour.' }[a.status] || 'No connection. Try again when you have signal, or open the map without sharing.';
-    if (a.status === 409) { draft.pick = ''; loadEmojis(); } paintForm();
+    draft.msg = a.error === 'busy' ? `${say(draft.pick)} is sharing from another phone right now. Close the map there, or pick another one.` : a.error === 'full' ? 'Too many phones are on the map today.' : { 409: `Someone already has ${say(draft.pick)}. Pick another one.`, 403: 'That code doesn’t match.', 429: 'Too many wrong codes. Try again in an hour.' }[a.status] || 'No connection. Try again when you have signal, or open the map without sharing.';
+    draft.mine = false; if (a.status === 409) { draft.pick = ''; loadEmojis(); } paintForm();
   }
   function openStart() {
     const el = $('#start'); el.hidden = false;
@@ -691,7 +706,7 @@
 
   // ---------- panels ----------
   let panel = null, arg = null;
-  function show(p, a) { setTuck(false); if (p === 'share' && panel !== 'share') { draft.msg = p === panel ? draft.msg : draft.msg; draft.edit = false; draft.name = P.name; draft.pick = P.emoji; loadEmojis(); } if (panel === p && a === arg && a == null) return close(); panel = p; arg = a; render(); $('#body').scrollTop = 0; if (picked()) { if (!pickWas) pickWas = { follow }; follow = false; drawWay(); names(); buttons(); frame(true); } else if (pickWas) unpick(); }
+  function show(p, a) { setTuck(false); if (p === 'share' && panel !== 'share') { draft.msg = p === panel ? draft.msg : draft.msg; draft.edit = false; draft.mine = false; draft.ask = ''; draft.name = P.name; draft.pick = P.emoji; loadEmojis(); } if (panel === p && a === arg && a == null) return close(); panel = p; arg = a; render(); $('#body').scrollTop = 0; if (picked()) { if (!pickWas) pickWas = { follow }; follow = false; drawWay(); names(); buttons(); frame(true); } else if (pickWas) unpick(); }
   let pickWas = null; // whether the map was following before a trail was tapped
   function unpick() { const f = pickWas && pickWas.follow; pickWas = null; drawWay(); names(); if (f) follow = true; buttons(); if (f && me) frame(true); }
   map.on('click', () => { if (picked()) close(); });
@@ -726,16 +741,16 @@
   const HTML = {
     home() {
       if (mode === 'view') return people.length ? `<h2>On the mountain</h2>${peopleList()}` : `<h2>${peopleOK === false ? 'No connection' : peopleOK == null ? 'Looking for everyone…' : 'Nobody is sharing right now'}</h2><p>${peopleOK === false ? 'It keeps trying by itself.' : 'Each person shows up here after opening the map and sharing. You see where they last had it open.'}</p>`;
-      if (!me) return `${colorBar()}${placeBar()}${crew()}${nearList()}${facts()}<p class="mute">${denied ? 'Location is off, so the list starts at our gondola.' : 'Tap “Where am I?” to list the trails nearest you.'}</p>`;
+      if (!me) return `${ownBar()}${colorBar()}${placeBar()}${crew()}${nearList()}${facts()}<p class="mute">${denied ? 'Location is off, so the list starts at our gondola.' : 'Tap “Where am I?” to list the trails nearest you.'}</p>`;
       if (me.place === 'away') return `${colorBar()}${placeBar()}${crew()}${nearList()}<p class="mute">You’re outside the ski area, so the map shows all of it.</p>`;
       const n = me.near; let where = '';
       if (me.place === 'valley') where = `You’re in the valley, ${m2(R.dist(me.p, BASE))} from the gondola base.`;
       else if (n && n.d < 40 + me.acc / 2) { const w = (n.kind === 'way' ? map0.ways : map0.lifts)[n.i]; where = w.n ? `You’re ${n.kind === 'way' ? 'on' : 'at'} ${esc(w.n)}${n.kind === 'way' ? ` <span class="mute">(${NAME[w.d].split(',')[0].toLowerCase()})</span>` : ''}` : ''; }
-      return `${where ? `<p class="here">${where}</p>` : ''}${CP.on ? '' : '<p class="mute tip">Tap your icon to see which way you face.</p>'}${loopBtn()}${colorBar()}${placeBar()}${crew()}${nearList()}${facts()}`;
+      return `${ownBar()}${where ? `<p class="here">${where}</p>` : ''}${CP.on ? '' : '<p class="mute tip">Tap your icon to see which way you face.</p>'}${loopBtn()}${colorBar()}${placeBar()}${crew()}${nearList()}${facts()}`;
     },
     share() {
       const err = draft.msg ? `<p class="warnt"><b>${esc(draft.msg)}</b></p>` : '';
-      if (P.on && !draft.edit) return X + `<h2>${pic(P.emoji)} You’re sharing as ${esc(P.name)}</h2><p>${!me ? 'Waiting for your location.' : !inArea() ? 'You’re outside the ski area, so nothing is sent.' : P.bad ? 'No signal, so your last spot hasn’t gone out yet. It keeps trying.' : P.ok ? 'Your family’s private map shows you now.' : 'Sending your spot…'}</p>${err}<button class="btn" data-edit>Change emoji or name</button><button class="btn soft" data-stop>Stop sharing</button><p class="mute">Your code is <b>${esc(P.code)}</b>. It gets ${pic(P.emoji)} back if you change phones, so take a screenshot.</p><p class="mute">It sends only while this map is open on your screen, in the ski area. Everyone’s spots clear at midnight.</p>`;
+      if (P.on && !draft.edit) return X + `<h2>${pic(P.emoji)} You’re sharing as ${esc(P.name)}</h2><p>${!me ? 'Waiting for your location.' : !inArea() ? 'You’re outside the ski area, so nothing is sent.' : P.bad ? 'No signal, so your last spot hasn’t gone out yet. It keeps trying.' : P.ok ? 'Your family’s private map shows you now.' : 'Sending your spot…'}</p>${err}<button class="btn" data-edit>Change emoji or name</button><button class="btn soft" data-stop>Stop sharing</button><p class="mute">Your code is <b>${esc(P.code)}</b>. It gets ${pic(P.emoji)} back on another phone.</p><p class="mute">Open the map the same way each time. Safari, a private tab and a Home Screen icon don’t remember you for each other.</p><p class="mute">It sends only while this map is open on your screen, in the ski area. Everyone’s spots clear at midnight.</p>`;
       return X + `<h2>${P.on ? 'Change emoji or name' : 'Let your family see you'}</h2><p class="mute">${viewers ? esc(viewers) + ', and everyone' : 'Everyone'} with the family’s private links can see you, and only where you last had this map open.</p>${form()}<p class="warnt" id="fmsg" hidden></p><button class="btn" data-start></button>`;
     },
     loc() { return X + `<h2>Turn on location</h2><p>Your phone isn’t sharing its location with this page.</p><ul><li><div><strong>1. Open Settings, then Privacy & Security, then Location Services</strong></div></li><li><div><strong>2. Tap Safari Websites and pick “While Using the App”</strong></div></li><li><div><strong>3. Come back here and tap “Where am I?”</strong></div></li></ul><p class="mute">${P.on ? 'It goes only to your family’s private map.' : 'Your location stays on this phone.'}</p>`; },
@@ -859,8 +874,11 @@
     const q = s => e.target.closest(s); let t;
     if (q('[data-x]')) { draft.msg = ''; return close(); }
     if (t = q('[data-who]')) { unfollow(); const z = 15, o = innerWidth >= 700 ? 0 : ($('#sheet').offsetHeight - 70) / 2; return map.flyTo(map.unproject(map.project(people[+t.dataset.who].p, z).add([0, o]), z), z, { duration: 0.7 }); }
-    if (t = q('[data-e]')) { draft.pick = t.dataset.e; draft.msg = ''; return paintForm(); }
-    if (q('[data-code]')) { draft.code = true; return paintForm(); }
+    if (t = q('[data-e]')) { const e = t.dataset.e, tk = draft.taken.includes(e) && !draft.code; draft.msg = ''; draft.ask = tk && !(draft.mine && draft.pick === e) ? e : ''; if (!tk) { draft.pick = e; draft.mine = false; } paintForm(); if (draft.ask && !starting) $('#fmsg').scrollIntoView({ block: 'center' }); return; }
+    if (t = q('[data-back]')) { draft.pick = t.dataset.back; draft.mine = true; draft.code = false; draft.msg = ''; draft.ask = ''; draft.name = nameOf(draft.pick) || draft.name; document.activeElement?.blur?.(); return paintForm(); }
+    if (q('[data-yes]')) { draft.pick = draft.ask; draft.mine = true; draft.ask = ''; draft.name = draft.name || nameOf(draft.pick); return paintForm(); }
+    if (t = q('[data-own]')) return show(t.dataset.own);
+    if (q('[data-code]')) { draft.code = true; draft.mine = false; draft.ask = ''; return paintForm(); }
     if (q('[data-skip]')) return leaveStart();
     if (q('[data-start]')) return startSharing();
     if (q('[data-stop]')) return stopSharing();
@@ -902,7 +920,7 @@ document.addEventListener('click', e => { if (e.target.closest('#me, #go, [data-
   setInterval(() => { if (!document.hidden) refresh(); }, 20e3);
   setInterval(() => { if (document.hidden) return; head(); if (me) paintMe(); if (people.length) drawPeople(); if (!panel || panel === 'bus' || panel === 'who' || (placeT && placeT.who)) render(); }, 30e3);
   // A newer version of this page loads by itself when someone comes back to it, never in the middle of something.
-  const APP = '15'; let newer = false;
+  const APP = '16'; let newer = false;
   const fresh = async () => { try { const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim(); newer = /^\d+$/.test(v) && +v > +APP && sessionStorage.getItem('ski.tried') !== v; if (newer) { newer = v; navigator.serviceWorker?.getRegistration().then(g => g && g.update()).catch(() => { }); } } catch { } };
   const swap = async () => { await fresh(); if (!newer || routing || starting || panel || document.hidden) return; try { sessionStorage.setItem('ski.tried', newer); } catch { return; } location.reload(); };
   const wake = () => { if (document.hidden) { if (Date.now() - P.sent > 8e3) beat(true, true); return; } refresh(); look(); swap(); if (watch != null) locate(false); };
