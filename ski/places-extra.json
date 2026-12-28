@@ -1,0 +1,15 @@
+{
+  "note": "Food and toilets the resort's own pages list, added to the ones from OpenStreetMap. Hours are the listed ones, not a live status.",
+  "add": [
+    { "t": "food", "n": "Auberge de Vernant", "p": [46.02049, 6.69023], "w": "By the bottom of the Lac chair", "h": ["09:00", "16:00"], "to": "2027-04-12", "src": "Haute-Savoie tourism" },
+    { "t": "wc", "n": "Vernant toilets", "p": [46.02025, 6.69005], "w": "Beside the ticket office, by the bottom of the Lac chair", "h": ["09:00", "17:00"], "to": "2027-04-11", "src": "flaine.com" },
+    { "t": "food", "n": "Vernant picnic room", "p": [46.02012, 6.69022], "w": "Indoor room for your own food, beside the ticket office", "own": 1, "h": ["09:00", "17:00"], "to": "2027-04-18", "src": "flaine.com" },
+    { "t": "food", "n": "Le Croc Blanc", "p": [46.03016, 6.69374], "w": "Top of the Tête des Saix chair", "src": "grand-massif.com" }
+  ],
+  "edit": [
+    { "t": "wc", "p": [46.00676, 6.69651], "n": "Grand Vans toilets", "w": "Bottom of the Grand Vans chair", "h": ["09:00", "17:00"], "to": "2027-04-18", "src": "flaine.com" },
+    { "t": "wc", "p": [45.98456, 6.72227], "n": "Grandes Platières toilets", "w": "In the top station", "h": ["09:00", "16:45"], "to": "2027-04-18", "src": "flaine.com" },
+    { "t": "food", "p": [45.98458, 6.72245], "n": "Le Désert Blanc", "w": "Top of the Grandes Platières", "h": ["09:00", "16:30"], "to": "2027-04-18", "src": "grand-massif.com" },
+    { "t": "food", "p": [46.04007, 6.70266], "n": "La Luge à Téran", "w": "On Dahu", "x": "grand-massif.com listed it as closed on December 28" }
+  ]
+}

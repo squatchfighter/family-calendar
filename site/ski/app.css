@@ -123,3 +123,13 @@ html,body{overscroll-behavior:none}#body{overscroll-behavior:contain;padding-top
 #slim b{font-weight:800;overflow:hidden;text-overflow:ellipsis}#slim span{font-size:17px;font-weight:600;color:var(--mute);flex:none}#slim .dot{width:26px;height:26px}#slim .dot.lift,#slim .dot.gondola{border-radius:7px}
 .tuck #body,.tuck #bar{display:none!important}
 .x{top:30px}
+
+/* food and toilets */
+.poi.food{background:#e8590c;box-shadow:0 0 0 2px #fff,0 2px 6px rgba(15,39,71,.5)}.poi.wc{background:#0b5cd6;box-shadow:0 0 0 2px #fff,0 2px 6px rgba(15,39,71,.5)}
+.poi.big{width:32px;height:32px}.poi.big svg{width:21px;height:21px}
+.pls{display:flex;gap:8px;margin:0 0 12px}.pls button{flex:1;display:flex;align-items:center;justify-content:center;gap:11px;min-height:54px;border-radius:13px;background:var(--soft);font-size:18px;font-weight:700;line-height:1.15;text-align:left}.pls small{display:block;font-size:14px;font-weight:600;color:var(--mute)}
+.pls .poi,.near .poi{position:static;transform:none;flex:none}.near .mute{display:block;font-size:14px!important;color:var(--mute)!important}
+.step .dot.here{background:#c316c9}
+/* one trail in color, the rest gray */
+.go .leaflet-overlay-pane,.pick .leaflet-overlay-pane{opacity:.24;filter:grayscale(1)}
+.pick .name:not(.rt),.pick .pin{display:none}.pick .who b{display:none}.pick .who{opacity:.6}

@@ -87,6 +87,9 @@ for (const e of els) {
   if (places.some(q => q.t === kind && dist(q.p, p) < 25)) continue;
   places.push({ t: kind, n: t.name || '', p: p.map(x => +x.toFixed(5)) });
 }
+const extra = JSON.parse(readFileSync(new URL('./places-extra.json', import.meta.url)));
+for (const e of extra.edit) { const q = places.find(p => p.t === e.t && dist(p.p, e.p) < 15); if (q) Object.assign(q, e); }
+places.push(...extra.add);
 const stop = n => { const e = els.find(x => x.tags?.highway === 'bus_stop' && x.tags.name === n); return [+e.lat.toFixed(5), +e.lon.toFixed(5)]; };
 const stops = { gme: stop('Grand Massif Express'), pont: stop('Pont de Clévieux'), beules: stop('Les Beules'), vercland: stop('Vercland Télécabine') };
 const areas = els.filter(e => e.type === 'way' && e.tags?.area === 'yes' && e.tags['piste:type'] === 'downhill').map(e => ({ d: DIFF[e.tags['piste:difficulty']] || '', n: e.tags.name || '', c: e.geometry.map(g => [+g.lat.toFixed(5), +g.lon.toFixed(5)]) }));
