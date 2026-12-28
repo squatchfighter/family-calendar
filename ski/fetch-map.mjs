@@ -23,14 +23,16 @@ if (!osm) throw new Error('no trail data');
 console.log('elements', osm.elements.length);
 writeFileSync(`${out}/osm.json`, JSON.stringify(osm));
 
+// (The live status is read by ski/status-loop.mjs.)
 const b = await fetch('https://bulletin.lumiplan.pro/displayAll.php?lang=fr&region=alpes&pays=france&station=grand-massif', { headers: { ...UA, Origin: 'https://squatchfighter.github.io' } });
 console.log('bulletin', b.status, 'cors:', b.headers.get('access-control-allow-origin'));
 writeFileSync(`${out}/bulletin.html`, await b.text());
 
 // Background: IGN (open licence), one picture in web-mercator so it lines up with GPS.
 const R = 6378137, X = l => l * Math.PI / 180 * R, Y = l => R * Math.log(Math.tan(Math.PI / 4 + l * Math.PI / 360));
-const box = [X(w), Y(s), X(e), Y(n)], W = 3600, H = Math.round(W * (box[3] - box[1]) / (box[2] - box[0]));
-for (const [name, layer] of [['plan', 'GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2'], ['shade', 'ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW']]) {
+const W = 3600;
+for (const [name, layer, c] of [['plan', 'GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2'], ['detail', 'GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', [6.665, 45.99, 6.757, 46.087]]]) {
+  const [w0, s0, e0, n0] = c || [w, s, e, n], box = [X(w0), Y(s0), X(e0), Y(n0)], H = Math.round(W * (box[3] - box[1]) / (box[2] - box[0]));
   const u = `https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${layer}&STYLES=&CRS=EPSG:3857&BBOX=${box.join(',')}&WIDTH=${W}&HEIGHT=${H}&FORMAT=image/jpeg`;
   const r = await fetch(u, { headers: UA });
   const buf = Buffer.from(await r.arrayBuffer());
