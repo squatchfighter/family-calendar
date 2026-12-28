@@ -1,0 +1,25 @@
+name: Build ski map data
+# Rebuilds the static part of the ski map (trail and lift lines, heights, background picture)
+# from public map data. Runs only when its own files change on the ski-map branch, or by hand.
+on:
+  push:
+    branches: [ski-map]
+    paths: ['ski/fetch-map.mjs', '.github/workflows/ski-build.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node ski/fetch-map.mjs out
+      - name: Save the raw data on its own branch
+        run: |
+          cd out && git init -q -b ski-raw
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -qm "Raw ski map data"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ski-raw
