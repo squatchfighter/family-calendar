@@ -72,7 +72,7 @@
 
   // ---------- map ----------
   const RESORT = L.latLngBounds([45.982, 6.636], [46.086, 6.745]);
-  const map = L.map('map', { zoomControl: false, attributionControl: false, minZoom: 10, maxZoom: 17.5, zoomSnap: 0.25, zoomDelta: 0.5, maxBounds: [[45.86, 6.5], [46.19, 6.92]], maxBoundsViscosity: 0.7, renderer: L.canvas({ padding: 0.4, tolerance: 14 }), tap: false });
+  const map = L.map('map', { zoomControl: false, doubleClickZoom: false, attributionControl: false, minZoom: 10, maxZoom: 17.5, zoomSnap: 0.25, zoomDelta: 0.5, maxBounds: [[45.86, 6.5], [46.19, 6.92]], maxBoundsViscosity: 0.7, renderer: L.canvas({ padding: 0.4, tolerance: 14 }), tap: false });
   L.control.attribution({ prefix: false, position: 'topright' }).addAttribution('Trails © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Map © IGN').addTo(map);
   const Bg = L.TileLayer.extend({ getTileUrl(c) { const z = this._getZoomForUrl(), k = `${z}/${c.x}_${c.y}.webp`; return tiles.has(k) ? 'tiles/' + k : 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; } });
   const bg = { tileSize: 512, zoomOffset: -1, keepBuffer: 3, updateWhenZooming: false };
@@ -308,6 +308,35 @@
       tell(v === 'no' ? `Your phone said no to the compass. ${app ? 'Close this map fully' : 'Close Safari fully'}, open it again, tap your icon and choose Allow.` : v === 'none' ? 'This browser has no compass. Open the map in Safari.' : 'The compass didn’t start. Tap your icon once more.', 15e3);
     });
   }
+  // A double tap zooms in on the spot. A single tap waits a quarter of a second, so a double tap never opens a trail, a lift or a person.
+  const box = map.getContainer(), PAIR = 250; let tap1 = null, held = null, hush = 0, down = null;
+  const mineAt = (x, y) => { if (!me || mode === 'view') return false; const b = box.getBoundingClientRect(), q = map.latLngToContainerPoint(me.p); return Math.hypot(x - b.left - q.x, y - b.top - q.y) <= 32; };
+  const drop = () => { if (held) clearTimeout(held); held = null; };
+  function zoomAt(x, y) {
+    const b = box.getBoundingClientRect(), at = map.containerPointToLatLng([x - b.left, y - b.top]), go = () => map.setZoomAround(at, Math.min(map.getMaxZoom(), map.getZoom() + 1));
+    drop(); tap1 = null; unfollow(); map._animatingZoom ? map.once('zoomend', go) : go();
+  }
+  const pairs = (x, y, t) => tap1 && t - tap1.t < PAIR && Math.hypot(x - tap1.x, y - tap1.y) < 40;
+  box.addEventListener('touchstart', e => {
+    if (e.touches.length > 1 || e.target.closest('.leaflet-control')) { down = null; tap1 = null; return drop(); }
+    const p = e.touches[0], two = pairs(p.clientX, p.clientY, e.timeStamp); if (two) drop(); down = { x: p.clientX, y: p.clientY, t: e.timeStamp, two };
+  }, { passive: true, capture: true });
+  box.addEventListener('touchmove', e => { const p = e.touches[0]; if (down && Math.hypot(p.clientX - down.x, p.clientY - down.y) > 12) { down = null; tap1 = null; } }, { passive: true, capture: true });
+  box.addEventListener('touchend', e => {
+    const d = down; down = null; if (!d || e.touches.length || e.timeStamp - d.t > 350) { tap1 = null; return; }
+    if (d.two) { e.preventDefault(); hush = e.timeStamp + 400; return zoomAt(d.x, d.y); } // no click, and no page zoom from Safari
+    tap1 = { x: d.x, y: d.y, t: e.timeStamp, touch: true };
+  }, { passive: false, capture: true });
+  box.addEventListener('click', e => {
+    if (e.again || e.target.closest('.leaflet-control')) return;
+    if (e.timeStamp < hush) { e.stopImmediatePropagation(); return e.preventDefault(); }
+    const finger = tap1 && tap1.touch && e.timeStamp - tap1.t < 1000;
+    if (!finger && pairs(e.clientX, e.clientY, e.timeStamp)) { e.stopImmediatePropagation(); return zoomAt(e.clientX, e.clientY); } // a mouse
+    if (!finger) tap1 = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+    if (map.dragging.moved() || (mineAt(e.clientX, e.clientY) && !live())) return; // the compass question has to come right in the tap
+    e.stopImmediatePropagation(); drop(); const { clientX, clientY, target } = e;
+    held = setTimeout(() => { held = null; const el = target.isConnected ? target : document.elementFromPoint(clientX, clientY); if (!el || !box.contains(el)) return; const c = new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX, clientY }); c.again = true; el.dispatchEvent(c); }, PAIR);
+  }, true);
   // The icon itself is redrawn with every GPS fix, so the tap is matched by where it lands. It wins over a face on top of it.
   map.getContainer().addEventListener('click', e => {
     if (!me || mode === 'view' || map.dragging.moved()) return; const b = map.getContainer().getBoundingClientRect(), q = map.latLngToContainerPoint(me.p);
@@ -920,7 +949,7 @@ document.addEventListener('click', e => { if (e.target.closest('#me, #go, [data-
   setInterval(() => { if (!document.hidden) refresh(); }, 20e3);
   setInterval(() => { if (document.hidden) return; head(); if (me) paintMe(); if (people.length) drawPeople(); if (!panel || panel === 'bus' || panel === 'who' || (placeT && placeT.who)) render(); }, 30e3);
   // A newer version of this page loads by itself when someone comes back to it, never in the middle of something.
-  const APP = '16'; let newer = false;
+  const APP = '17'; let newer = false;
   const fresh = async () => { try { const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim(); newer = /^\d+$/.test(v) && +v > +APP && sessionStorage.getItem('ski.tried') !== v; if (newer) { newer = v; navigator.serviceWorker?.getRegistration().then(g => g && g.update()).catch(() => { }); } } catch { } };
   const swap = async () => { await fresh(); if (!newer || routing || starting || panel || document.hidden) return; try { sessionStorage.setItem('ski.tried', newer); } catch { return; } location.reload(); };
   const wake = () => { if (document.hidden) { if (Date.now() - P.sent > 8e3) beat(true, true); return; } refresh(); look(); swap(); if (watch != null) locate(false); };
