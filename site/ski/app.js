@@ -65,7 +65,7 @@
 
   // ---------- map ----------
   const RESORT = L.latLngBounds([45.982, 6.636], [46.086, 6.745]);
-  const map = L.map('map', { zoomControl: false, attributionControl: false, minZoom: 9.5, maxZoom: 17.5, zoomSnap: 0.25, zoomDelta: 0.5, maxBounds: [[45.86, 6.5], [46.19, 6.92]], maxBoundsViscosity: 0.7, renderer: L.canvas({ padding: 0.4, tolerance: 13 }), tap: false });
+  const map = L.map('map', { zoomControl: false, attributionControl: false, minZoom: 10, maxZoom: 17.5, zoomSnap: 0.25, zoomDelta: 0.5, maxBounds: [[45.86, 6.5], [46.19, 6.92]], maxBoundsViscosity: 0.7, renderer: L.canvas({ padding: 0.4, tolerance: 13 }), tap: false });
   L.control.attribution({ prefix: false, position: 'topright' }).addAttribution('Trails © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Map © IGN').addTo(map);
   const Bg = L.TileLayer.extend({ getTileUrl(c) { const z = this._getZoomForUrl(), k = `${z}/${c.x}_${c.y}.webp`; return tiles.has(k) ? 'tiles/' + k : 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; } });
   const bg = { tileSize: 512, zoomOffset: -1, keepBuffer: 3, updateWhenZooming: false };
@@ -252,7 +252,7 @@
   map.getContainer().addEventListener('wheel', unfollow, { passive: true });
   function buttons() { const b = $('#me'); b.classList.toggle('on', !!me && follow); b.classList.toggle('paused', !me || !follow); b.querySelector('b').textContent = me ? 'Follow me' : 'Where am I?'; $('#go').textContent = mode === 'view' ? 'Show everyone' : routing ? 'Stop the directions' : 'Back to the gondola'; $('#me').hidden = mode === 'view'; const sb = $('#shareb'); sb.hidden = mode !== 'fam'; sb.textContent = P.on ? P.emoji + ' Sharing' : 'Share'; sb.classList.toggle('live', P.on); $('#go').classList.toggle('end', routing); $('#sheet').classList.toggle('routing', routing && !panel); for (const x of document.querySelectorAll('#bar [data-p]')) x.classList.toggle('sel', panel === x.dataset.p); }
   $('#me').onclick = () => { follow = true; if (watch == null || denied || !me) locate(true); if (me) { if (panel && !routing) close(); frame(true); } buttons(); };
-  const whole = d => { const s = innerWidth >= 700 ? 0 : $('#sheet').offsetHeight, o = { paddingTopLeft: [6, home ? me ? 112 : 158 : 70], paddingBottomRight: [home ? 96 : 6, s + 14] }; d ? map.flyToBounds(RESORT, { ...o, duration: d }) : map.fitBounds(RESORT, o); };
+  const whole = d => { const s = innerWidth >= 700 ? 0 : $('#sheet').offsetHeight, o = { paddingTopLeft: [6, home ? 112 : 70], paddingBottomRight: [home ? 96 : 6, s + 14] }; d ? map.flyToBounds(RESORT, { ...o, duration: d }) : map.fitBounds(RESORT, o); };
   $('#all').onclick = () => { unfollow(); whole(0.7); };
 
   // ---------- sharing with the family ----------
