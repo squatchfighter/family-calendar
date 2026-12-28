@@ -133,3 +133,7 @@ html,body{overscroll-behavior:none}#body{overscroll-behavior:contain;padding-top
 /* one trail in color, the rest gray */
 .go .leaflet-overlay-pane,.pick .leaflet-overlay-pane{opacity:.24;filter:grayscale(1)}
 .pick .name:not(.rt),.pick .pin{display:none}.pick .who b{display:none}.pick .who{opacity:.6}
+
+/* finding someone */
+.crew{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.crew button{display:flex;align-items:center;gap:8px;min-height:48px;padding:5px 13px 5px 6px;border-radius:24px;background:var(--soft);font-size:16px;font-weight:700;line-height:1.12;text-align:left}.crew small{display:block;font-size:13px;font-weight:500;color:var(--mute)}
+.wh{display:flex;align-items:center;gap:10px}.btn.big{min-height:58px;font-size:19px}.who{cursor:pointer}

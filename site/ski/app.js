@@ -278,7 +278,7 @@
   }
   function frame(now) {
     const b = focus(), sheet = innerWidth >= 700 ? 0 : $('#sheet').offsetHeight;
-    const g = picked() || nav(), side = g ? g.x && g.x.place ? Math.max(48, Math.min(110, g.x.n.length * 4.6 + 16)) : 48 : me && me.place === 'valley' ? 70 : 22, right = g ? 92 : side, top = g ? 116 : 130, low = sheet + (g ? 40 : 18), o = { paddingTopLeft: [side, top], paddingBottomRight: [right, low], maxZoom: g ? 16.75 : 16.25 };
+    const g = picked() || nav(), side = g ? g.x && g.x.place ? Math.max(48, Math.min(120, pinName(g.x).length * 4.6 + (g.x.place.who ? 30 : 16))) : 48 : me && me.place === 'valley' ? 70 : 22, right = g ? 92 : side, top = g ? 116 : 130, low = sheet + (g ? 40 : 18), o = { paddingTopLeft: [side, top], paddingBottomRight: [right, low], maxZoom: g ? 16.75 : 16.25 };
     const z = map._getBoundsCenterZoom(L.latLngBounds(b), o);
     const zoom = Math.abs(z.zoom - map.getZoom()) > (now ? 0.1 : 0.6) ? z.zoom : map.getZoom();
     const q = zoom === z.zoom ? z.center : map.unproject(map.project(L.latLngBounds(b).getCenter(), zoom).add([(right - side) / 2, (low - top) / 2]), zoom);
@@ -316,6 +316,7 @@
       skew = a.now - Date.now(); const list = [];
       for (const x of a.people) try { const d = await unseal(x.data); if (Array.isArray(d.p)) list.push({ e: x.emoji, n: String(d.n || '').slice(0, 24), p: d.p, a: d.a, at: x.at }); } catch { }
       const first = peopleOK == null; people = list; peopleOK = true; drawPeople();
+      if (placeT && placeT.who) follower(); else if (panel === 'who') render();
       if (!panel && !routing) render();
       if (mode === 'view' && follow) frame(first || people.length !== seenN); seenN = people.length;
     } catch { peopleOK = peopleOK || false; }
@@ -323,14 +324,15 @@
   }
   // Faces that would sit on top of each other are set side by side.
   function drawPeople() {
-    G.people.clearLayers(); const left = people.filter(x => !(P.on && x.e === P.emoji)), done = [];
+    const to = nav(), hide = to && to.x && to.x.place && to.x.place.who && !to.x.gap ? to.x.place.who : null;
+    G.people.clearLayers(); const left = people.filter(x => !(P.on && x.e === P.emoji) && x.e !== hide), done = [];
     for (const x of left) {
       const q = map.latLngToContainerPoint(x.p), g = done.find(o => o.q.distanceTo(q) < 44);
       if (g) g.all.push(x); else done.push({ q, all: [x] });
     }
     for (const g of done) g.all.forEach((x, i) => {
       const old = Date.now() + skew - x.at > 45 * 60e3, off = (i - (g.all.length - 1) / 2) * 52;
-      L.marker(g.all[0].p, { zIndexOffset: 900, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="who ${old ? 'old' : ''}" style="margin-left:${off}px"><div class="face">${pic(x.e)}</div><b>${esc(x.n || 'No name')}<small>${seen(x.at)}</small></b></div>` }) }).on('click', () => { unfollow(); map.flyTo(x.p, Math.max(map.getZoom(), 15), { duration: 0.6 }); }).addTo(G.people);
+      L.marker(g.all[0].p, { zIndexOffset: 900, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="who ${old ? 'old' : ''}" style="margin-left:${off}px"><div class="face">${pic(x.e)}</div><b>${esc(x.n || 'No name')}<small>${seen(x.at)}</small></b></div>` }) }).on('click', () => { if (mode === 'fam') return meet(x.e); unfollow(); map.flyTo(x.p, Math.max(map.getZoom(), 15), { duration: 0.6 }); }).addTo(G.people);
     });
   }
   function whereIs(p) {
@@ -434,7 +436,7 @@
       if (!there) put(g.line, { color: '#0f2747', weight: 19 }); put(g.line, { color: '#fff', weight: there ? 13 : 15 }); if (there) put(g.line, { color: '#c316c9', weight: 3, opacity: 0.6 });
       for (const x of g.steps) { const lift = x.t !== 'ski' && x.t !== 'walk'; put(x.line, { color: lift ? '#ffb400' : x.t === 'walk' ? '#5a6880' : there ? '#c316c9' : COL[x.d], weight: there ? 7 : 10, dashArray: lift ? '1 14' : x.t === 'walk' ? '1 13' : null }); }
     }
-    if (g.steps.length) L.marker([g.end[0], g.end[1]], { interactive: false, zIndexOffset: 950, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="pin dest"><b>${g.back ? 'Gondola down' : g.run ? esc(g.lift.n) : g.x.place ? esc(g.x.n) : 'Start of ' + esc(g.x.n)}</b></div>` }) }).addTo(G.route);
+    if (g.steps.length) L.marker([g.end[0], g.end[1]], { interactive: false, zIndexOffset: 950, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="pin dest"><b>${g.back ? 'Gondola down' : g.run ? esc(g.lift.n) : g.x.place ? (g.x.place.who && !g.x.gap ? pic(g.x.place.who) + ' ' : '') + esc(pinName(g.x)) : 'Start of ' + esc(g.x.n)}</b></div>` }) }).addTo(G.route);
   }
   function latest() { // the last moment the way back still works, with 15 minutes to spare
     if (!me || me.place !== 'slopes') return null;
@@ -500,6 +502,7 @@
   const wayTo = w => { if (!S || !w.n || !w.k.length) return ''; const x = R.RANK[w.d] <= 4 && wayFor(w.k[0], w.d); return x && !x.on ? `<button class="btn" data-way="${esc(x.key)}" data-m="${R.RANK[x.d]}" data-d="${x.d}">Show me the way, ${Math.max(1, Math.round(x.minutes))} min</button>` : ''; };
   let placeT = null; const PN = p => p.n || { wc: 'Toilets', aid: 'Ski patrol post', food: 'Food' }[p.t];
   function placeWay(p) {
+    if (p.who) return personWay(p);
     if (!S) return null; const g = goal();
     for (const [m, d] of tries(1)) {
       const r = reach(m, d); if (!r.ok) return null; const t = r.to(p.p); if (!t) continue;
@@ -510,7 +513,55 @@
     return null;
   }
   let homeN = null, homeS = null; const homeOK = () => { if (homeS !== S.read_at) { homeN = R.homeward(map0, net, idx, goal(), true); homeS = S.read_at; } return homeN; };
-  const listed = p => { if (!p.h) return p.x ? p.x : p.src ? `Listed by ${p.src}. Check that it’s open` : 'Check that it’s open'; const t = paris(), out = (p.to && t.day > p.to) || t.m < R.mins(p.h[0]) || t.m > R.mins(p.h[1]); return `Listed hours ${p.h[0].replace(/^0/, '')} to ${p.h[1]}${out ? ', so likely closed now' : ''}`; };
+  // ---------- the way to someone, meaning where their phone last had the map open ----------
+  const minsOld = at => (Date.now() + skew - at) / 60e3, their = x => x.n || 'them', stale = at => minsOld(at) > 15;
+  function spot(p) { // where that is, and the point on the slopes to head for
+    if (R.dist(p, BASE) < 200) return { at: 'valley' };
+    const w = R.nearest(map0, p, (v, k) => k === 'way'), l = R.nearest(map0, p, (v, k) => k === 'lift' && v.t !== 'magic_carpet'), d = Math.min(w ? w.d : 1e9, l ? l.d : 1e9);
+    if (d > 250 && (R.dist(p, BASE) < 4500 || R.dist(p, TOP) > 6000)) return { at: 'valley' };
+    if (l && l.d < 35 && w.d > 35) { const L1 = map0.lifts[l.i], c = L1.c; if (R.dist(p, c[0]) > 80 && R.dist(p, c.at(-1)) > 80) return { at: 'lift', n: L1.n, p: c.at(-1) }; }
+    return { at: 'slopes', p };
+  }
+  const target = x => ({ who: x.e, n: their(x), p: x.p, seen: x.at, s: spot(x.p) });
+  function personWay(p) {
+    if (!S || !p.s.p) return null; const best = reach(4, true); if (!best.ok) return null;
+    const q = p.s.p, c = best.closest(q); if (!c || c.d > 2500) return null; const gap = c.d > 160, t0 = paris();
+    for (const [m, d] of tries(1)) {
+      const r = reach(m, d); if (!r.ok) continue; const n = r.closest(q); if (!n || n.d > (gap ? c.d + 100 : Math.max(45, c.d + 30))) continue;
+      const t = r.toSpot(q, gap ? 60 : 30), here = me && me.place === 'slopes' && R.dist(me.p, gap ? t.end : q) < 70;
+      let home1 = true; const g = goal();
+      if (g >= 0 && !night(t0)) home1 = R.route(map0, net, { from: t.end, idx, goal: g, minutes: t0.m + t.minutes, max: 4 }).ok;
+      const soon = night(t0) ? null : t.steps.find(s => s.t === 'lift' && s.to && R.mins(s.to) - s.at < 20);
+      return { ...t, steps: here ? [] : t.steps, on: !!here, place: p, n: p.n, d: ['V', 'V', 'B', 'R', 'N'][Math.max(1, Math.min(4, max))], key: '', ways: [], L: 0, stuck: false, gap: gap ? t.d : 0, home1, soon, night: night(t0) };
+    }
+    return null;
+  }
+  // Notes that matter before setting off, the most pressing one first.
+  function meetWarn(x) {
+    const h = harder(x), dl = dragIn(x.steps), o = [];
+    if (x.night) o.push('The lifts have stopped for the day.');
+    if (x.gap) o.push(`No open way goes all the way. This is the nearest point, ${m2(x.gap)} from ${x.n}. Don’t leave the open trails.`);
+    if (stale(x.place.seen)) o.push(`That spot is old, so ${x.n} may have moved. Call first.`);
+    if (!x.on && x.soon) o.push(`${x.soon.n} stops at ${x.soon.to}, so go now.`);
+    if (!x.home1) o.push('From there the lifts may stop before you’re back at the gondola.');
+    if (!x.on && h) o.push(`The way includes a ${CN[h.d].toLowerCase()} trail${h.n ? ', ' + h.n : ''}.`);
+    if (!x.on && dl) o.push(`Includes a drag lift, ${dl.n}. There’s no other open way.`);
+    return o;
+  }
+  const pinName = x => x.place.who ? x.gap ? 'Nearest open point' : `${x.n}, ${seen(x.place.seen)}` : x.n;
+  // While someone is on the way, a newer spot moves the end of the way with it.
+  function follower() {
+    const x = people.find(v => v.e === placeT.who), was = placeT;
+    if (!x) { if (!placeT.gone) { placeT = { ...placeT, gone: true }; pickT = null; G.route.clearLayers(); drawTo(); render(); } return; }
+    placeT = target(x); const moved = was.gone || R.dist(was.p, x.p) > 25;
+    if (moved || was.seen !== x.at) { drawTo(); render(); if (moved && follow) frame(); } else render();
+  }
+  function meet(e) {
+    const x = people.find(v => v.e === e); if (!x) return; show('who', e); unfollow();
+    const z = Math.max(map.getZoom(), 15), o = innerWidth >= 700 ? 0 : ($('#sheet').offsetHeight - 70) / 2; map.flyTo(map.unproject(map.project(x.p, z).add([0, o]), z), z, { duration: 0.6 });
+  }
+  const crew = () => { const l = mode === 'fam' ? people.filter(x => !(P.on && x.e === P.emoji)) : []; return l.length ? `<p class="lab">Find someone</p><div class="crew">${l.map(x => `<button data-meet="${esc(x.e)}"><span class="face sm">${pic(x.e)}</span><span>${esc(x.n || 'No name')}<small>${seen(x.at)}</small></span></button>`).join('')}</div>` : ''; };
+  const listed = p => { if (p.who) return `Seen ${seen(p.seen)}`; if (!p.h) return p.x ? p.x : p.src ? `Listed by ${p.src}. Check that it’s open` : 'Check that it’s open'; const t = paris(), out = (p.to && t.day > p.to) || t.m < R.mins(p.h[0]) || t.m > R.mins(p.h[1]); return `Listed hours ${p.h[0].replace(/^0/, '')} to ${p.h[1]}${out ? ', so likely closed now' : ''}`; };
   let placeC = null, placeK = null;
   function places1(t) { // nearest first
     if (!S) return []; reach(1, false); const k = nearAt + '|' + max; if (placeK !== k) { placeK = k; placeC = {}; }
@@ -530,9 +581,10 @@
   // One step at a time, big enough to read with goggles on.
   function goCard(g) {
     const x = g.steps[0], C = d => CN[d] || 'Link', old = age() > 30 ? `Status is from ${when()}. Check the boards.` : '';
-    const mn = Math.max(1, Math.round(g.minutes)), title = g.run ? g.x.loop ? `Loop back to ${g.lift.n}, ${mn} min` : `${g.x.n}, then on to ${g.lift.n}, ${mn} min` : g.back ? `Back to the gondola, ${mn} min` : g.on || g.at ? '' : `To ${g.x.n}, ${mn} min${me && me.place === 'slopes' ? '' : ' from the gondola base'}`;
+    const mn = Math.max(1, Math.round(g.minutes)), title = g.run ? g.x.loop ? `Loop back to ${g.lift.n}, ${mn} min` : `${g.x.n}, then on to ${g.lift.n}, ${mn} min` : g.back ? `Back to the gondola, ${mn} min` : g.on || g.at ? '' : `To ${g.x.place && g.x.place.who && g.x.gap ? 'the point nearest ' : ''}${g.x.n}, ${mn} min${g.x.place && g.x.place.who ? `, seen ${seen(g.x.place.seen)}` : ''}${me && me.place === 'slopes' ? '' : ' from the gondola base'}`;
     let dot, big, sub;
     if (g.run && !x) [dot, big, sub] = ['lift', `Ride ${g.lift.n}`, (i => i && i.to ? `Last ride ${i.to}` : LK[g.lift.t])(info(g.lift.k))];
+    else if (!x && !g.back && g.x.place && g.x.place.who) [dot, big, sub] = ['here', g.x.gap ? 'You’re at the nearest point' : `You’re where ${g.x.n} was`, `Seen ${seen(g.x.place.seen)}`];
     else if (!x && !g.back && g.x.place) [dot, big, sub] = ['here', `You’re at ${g.x.n}`, listed(g.x.place)];
     else if (!x) [dot, big, sub] = g.back ? ['gondola', 'Ride the gondola down', ''] : [g.x.d, g.on ? `You’re on ${g.x.n}` : `You’re at ${g.x.n}`, `${C(g.x.d)}, ${m2(g.x.L)} long`];
     else if (x.t === 'ride') [dot, big, sub] = ['lift', `Stay on ${x.n}`, 'Get off at the top'];
@@ -542,6 +594,7 @@
     let warn = '';
     if (g.back) { const i = plan.goal >= 0 && info(map0.lifts[plan.goal].k), late = i && paris().m + plan.minutes > R.mins(i.to) - 15; warn = late ? `Go now, the last ride down is ${i.to}.` : dragIn(plan.steps) ? `Includes a drag lift, ${dragIn(plan.steps).n}. There’s no other open way.` : plan.goal === VER ? 'Your gondola is listed as closed. This goes to Vercland beside it.' : plan.used > plan.asked ? `Includes a ${['', 'green', 'blue', 'red', 'black'][plan.hardest]} trail. Nothing easier is open.` : old; }
     else if (g.run) { const h = harder({ d: g.x.d, steps: g.steps }); warn = h ? `The way includes a ${C(h.d).toLowerCase()} trail${h.n ? ', ' + h.n : ''}.` : old; }
+    else if (g.x.place && g.x.place.who) warn = [...meetWarn(g.x).slice(0, 2), old].filter(Boolean).join(' ');
     else { const ex = g.x.place ? g.x.stuck && 'drag' : exitOf(g.x.key), h = !g.on && harder(g.x), dl = !g.on && dragIn(g.x.steps); warn = dl ? `Includes a drag lift, ${dl.n}. There’s no other open way.${h ? ` Also a ${C(h.d).toLowerCase()} trail.` : ''}` : h ? `The way includes a ${C(h.d).toLowerCase()} trail${h.n ? ', ' + h.n : ''}.` : ex ? '' : old; if (ex) warn = (ex === 'drag' ? g.x.place ? `The way back from ${g.x.n} needs a drag lift.` : `${g.x.n} ends at a drag lift. That’s the only way back.` : `The map finds no open way back from the end of ${g.x.n}.`) + (warn ? ' ' + warn : ''); }
     return `${title ? `<p class="gt">${esc(title)}</p>` : ''}<div class="step"><i class="dot ${dot}"></i><div><strong>${esc(big)}</strong><span>${esc(sub)}</span></div></div>${warn ? `<p class="warnt gw"><b>${esc(warn)}</b></p>` : ''}`;
   }
@@ -549,16 +602,16 @@
   const goBar = g => `<div class="gb">${g.steps.length || g.back ? `<button data-full>${full ? 'Hide steps' : 'All steps'}</button>` : ''}${g.back || mode === 'view' ? '' : '<button data-gondola>To the gondola</button>'}<button data-end class="end">End</button></div>`;
   function openTo(p, a) { setTuck(false); if (routing) stopBack(); pickWas = null; placeT = null; panel = p; arg = a; pickT = null; full = false; run = null; runTo = null; drawTo(); render(); $('#body').scrollTop = 0; follow = true; buttons(); frame(true); }
   function drawTo() {
-    if (routing) return; G.route.clearLayers(); if (!isTo() || !S) { names(); pois(); return; }
+    if (routing) return; G.route.clearLayers(); if (!isTo() || !S) { names(); pois(); drawPeople(); return; }
     if (panel === 'to') pickT = (nearby()?.list || []).find(v => v.key === arg) || pickT;
     else if (colKey) { let f = colPick ? (reach(4, false).trails || []).find(v => v.key === colKey) : wayFor(colKey, colD); if (f) pickT = f; } // stays on the trail that was picked while they move
-    if (panel === 'col' && placeT) pickT = placeWay(placeT) || pickT;
+    if (panel === 'col' && placeT) pickT = placeT.gone ? null : placeWay(placeT) || (placeT.who && S ? null : pickT);
     const x = pickT;
     if (x && !x.place && me && me.place === 'slopes' && !(ride && ride.up)) {
       if (runTo == null && (x.on || x.m < 40)) runTo = onward(x) ?? -1;
       if (runTo != null && runTo >= 0) { const m = Math.max(max, R.RANK[x.d]); let q = null; for (let v = m; v <= 4 && !(q && q.ok); v++) q = R.simple(map0, net, { from: me.p, idx, goal: runTo, bottom: true, minutes: paris().m, ignoreHours: true, max: v, noDrag: true, keep: run && run.r.favor }); run = q && q.ok ? { i: runTo, r: q } : null; }
     }
-    drawWay(); names(); pois();
+    drawWay(); names(); pois(); drawPeople();
   }
   // At the top of a lift: the easiest open run back to its bottom.
   function loop() {
@@ -613,13 +666,12 @@
   const HTML = {
     home() {
       if (mode === 'view') return people.length ? `<h2>On the mountain</h2>${peopleList()}` : `<h2>${peopleOK === false ? 'No connection' : peopleOK == null ? 'Looking for everyone…' : 'Nobody is sharing right now'}</h2><p>${peopleOK === false ? 'It keeps trying by itself.' : 'Each person shows up here after opening the map and sharing. You see where they last had it open.'}</p>`;
-      if (!me) return `${colorBar()}${placeBar()}${nearList()}${facts()}<p class="mute">${denied ? 'Location is off, so the list starts at our gondola.' : 'Tap “Where am I?” to list the trails nearest you.'}</p>`;
-      if (me.place === 'away') return `${colorBar()}${placeBar()}${nearList()}<p class="mute">You’re outside the ski area, so the map shows all of it.</p>`;
+      if (!me) return `${colorBar()}${placeBar()}${crew()}${nearList()}${facts()}<p class="mute">${denied ? 'Location is off, so the list starts at our gondola.' : 'Tap “Where am I?” to list the trails nearest you.'}</p>`;
+      if (me.place === 'away') return `${colorBar()}${placeBar()}${crew()}${nearList()}<p class="mute">You’re outside the ski area, so the map shows all of it.</p>`;
       const n = me.near; let where = '';
       if (me.place === 'valley') where = `You’re in the valley, ${m2(R.dist(me.p, BASE))} from the gondola base.`;
       else if (n && n.d < 40 + me.acc / 2) { const w = (n.kind === 'way' ? map0.ways : map0.lifts)[n.i]; where = w.n ? `You’re ${n.kind === 'way' ? 'on' : 'at'} ${esc(w.n)}${n.kind === 'way' ? ` <span class="mute">(${NAME[w.d].split(',')[0].toLowerCase()})</span>` : ''}` : ''; }
-      const others = people.filter(x => !(P.on && x.e === P.emoji)).length;
-      return `${where ? `<p class="here">${where}</p>` : ''}${loopBtn()}${colorBar()}${placeBar()}${nearList()}${facts()}${others ? `<p class="mute">${others === 1 ? '1 other person is' : others + ' others are'} sharing on the map.</p>` : ''}`;
+      return `${where ? `<p class="here">${where}</p>` : ''}${loopBtn()}${colorBar()}${placeBar()}${crew()}${nearList()}${facts()}`;
     },
     share() {
       const err = draft.msg ? `<p class="warnt"><b>${esc(draft.msg)}</b></p>` : '';
@@ -672,7 +724,20 @@
       <p class="mute">${mode === 'view' ? 'You see where each person last had the map open, and spots clear at midnight.' : mode === 'fam' ? 'Your location stays on this phone unless you tap Share.' : 'Each phone shows only its own location, and it stays on that phone.'} The map keeps working without signal after you’ve opened it once, with the last status it got.</p>
       <p class="mute">Status: <a href="https://bulletin.lumiplan.pro/displayAll.php?lang=fr&region=alpes&pays=france&station=grand-massif" target="_blank" rel="noopener">resort bulletin</a>. Trails and lifts © OpenStreetMap contributors. Background © IGN. Not an official resort map.</p>`;
     },
+    who(e) {
+      const x = people.find(v => v.e === e); if (!x) return X + '<h2>No longer sharing</h2><p>Their last spot is gone from the map.</p>';
+      const p = target(x), n = esc(p.n), up = me && me.place === 'slopes', w = p.s.p ? personWay(p) : null, C = w && (['', 'V', 'B', 'R', 'N'][Math.min(4, w.hardest)] || 'V');
+      const head = X + `<h2 class="wh"><span class="face">${pic(x.e)}</span>${esc(x.n || 'No name')}</h2><p>Last seen <b>${seen(x.at)}</b>, ${p.s.at === 'lift' ? `riding ${esc(p.s.n)}` : p.s.at === 'valley' ? R.dist(x.p, BASE) < 200 ? 'at the gondola base' : 'down in the valley' : esc(whereIs(x.p))}.</p>`, old = stale(x.at) ? `<p class="warnt"><b>That spot is old, so ${n} may have moved. Call first.</b></p>` : '';
+      if (p.s.at === 'valley') return head + old + (up ? `<p>The gondola takes you down there.</p><button class="btn" data-gondola>Back to the gondola</button>` : `<p>${me ? `That’s ${m2(R.dist(me.p, x.p))} from you in a straight line.` : ''}</p>`);
+      if (!w) return head + old + `<p><b>${!S ? 'Directions need the resort’s status, and this phone hasn’t reached it yet.' : reach(4, true).why === 'far' ? 'You’re away from the marked trails, so there’s no way to show yet.' : 'No open lifts and trails lead there right now.'}</b></p>`;
+      if (w.on) return head + old + (w.gap ? `<p><b>You’re at the nearest open point, ${m2(w.gap)} away. Don’t leave the open trails.</b></p>` : '<p><b>You’re at that spot now.</b></p>');
+      if (!me) return head + old + `<button class="btn big" data-take="${esc(x.e)}">Take me to ${n}</button><p class="mute">Allow location when your phone asks, so the way starts where you are.</p>`;
+      const ski = w.steps.some(s => s.t === 'ski');
+      return head + meetWarn(w).map(t => `<p class="warnt"><b>${esc(t)}</b></p>`).join('') + `${p.s.at === 'lift' ? `<p>This goes to the top of ${esc(p.s.n)}.</p>` : ''}<button class="btn big" data-take="${esc(x.e)}">${w.gap ? 'Take me to the nearest point' : `Take me to ${n}`}, ${Math.max(1, Math.round(w.minutes))} min</button><p>${ski ? `<i class="dot ${C}"></i> Hardest trail on the way: <b>${CN[C].toLowerCase()}</b>` : 'No skiing on the way'}${up ? '' : '. Starts at the gondola base'}</p>`;
+    },
     col() {
+      if (pickT && pickT.place && pickT.place.who) return `<h2>To ${esc(pickT.n)}</h2><p>Goes to where ${esc(pickT.n)} was ${seen(pickT.place.seen)}. It moves along when their spot does.</p><ul>${stepList(pickT.steps)}<li><i class="dot" style="background:#c316c9"></i><div><strong>${esc(pinName(pickT))}</strong></div></li></ul><div class="safe">Signs, closed ropes and ski patrol come first.</div>`;
+      if (placeT && placeT.who) return X + (placeT.gone ? `<h2>${esc(placeT.n)} stopped sharing</h2><p>The last spot is gone from the map.</p>` : placeT.s.at === 'valley' ? `<h2>${esc(placeT.n)} is down in the valley</h2><button class="btn" data-gondola>Back to the gondola</button>` : `<h2>No open way to ${esc(placeT.n)} right now</h2><p>No open lifts and trails lead to that spot from here.</p>`);
       if (pickT && pickT.place) return `<h2>${esc(pickT.n)}</h2><p>${esc((pickT.place.w ? pickT.place.w + '. ' : '') + listed(pickT.place))}.</p><ul>${stepList(pickT.steps)}<li><i class="dot" style="background:#c316c9"></i><div><strong>${esc(pickT.n)}</strong></div></li></ul><div class="safe">Signs, closed ropes and ski patrol come first.</div>`;
       if (placeT) return X + '<h2>No open way there right now</h2>';
       if (pickT && (colKey || pickT.loop)) return HTML.to();
@@ -741,6 +806,8 @@
     if (q('[data-edit]')) { draft.edit = true; draft.name = P.name; draft.pick = P.emoji; loadEmojis(); return render(); }
     if (t = q('[data-max]')) { max = +t.dataset.max; store.set('max', max); return reroute(true); }
     if (t = q('[data-to]')) { const x = (nearby()?.list || []).find(v => v.key === t.dataset.to); return x ? show('trail', x.ways[0]) : render(); }
+    if (t = q('[data-meet]')) return meet(t.dataset.meet);
+    if (t = q('[data-take]')) { const x = people.find(v => v.e === t.dataset.take); if (!x) return render(); if (!me) locate(true); openTo('col', 'B'); colKey = null; colQuick = null; placeT = target(x); drawTo(); render(); return frame(true); }
     if (t = q('[data-pl]')) return show('eat', t.dataset.pl);
     if (t = q('[data-go]')) { const p = map0.places[+t.dataset.go]; openTo('col', 'B'); colKey = null; colQuick = null; placeT = p; drawTo(); render(); return frame(true); }
     if (t = q('[data-col]')) { const f = nearest1(t.dataset.col); colKey = f.x ? f.x.key : null; colMax = f.m; colQuick = f.quick || null; colPick = false; colD = t.dataset.col; return openTo('col', colD); }
@@ -769,9 +836,9 @@
   if (mode !== 'view' && (store.get('loc') || P.on)) locate(false);
   setInterval(() => { if (!document.hidden) { look(); beat(); } }, 25e3);
   setInterval(() => { if (!document.hidden) refresh(); }, 20e3);
-  setInterval(() => { if (document.hidden) return; head(); if (me) paintMe(); if (!panel || panel === 'bus') render(); }, 30e3);
+  setInterval(() => { if (document.hidden) return; head(); if (me) paintMe(); if (!panel || panel === 'bus' || panel === 'who' || (placeT && placeT.who)) render(); }, 30e3);
   // A newer version of this page loads by itself when someone comes back to it, never in the middle of something.
-  const APP = '10'; let newer = false;
+  const APP = '11'; let newer = false;
   const fresh = async () => { try { const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim(); newer = /^\d+$/.test(v) && +v > +APP && sessionStorage.getItem('ski.tried') !== v; if (newer) { newer = v; navigator.serviceWorker?.getRegistration().then(g => g && g.update()).catch(() => { }); } } catch { } };
   const swap = async () => { await fresh(); if (!newer || routing || starting || panel || document.hidden) return; try { sessionStorage.setItem('ski.tried', newer); } catch { return; } location.reload(); };
   const wake = () => { if (document.hidden) { if (Date.now() - P.sent > 8e3) beat(true, true); return; } refresh(); look(); swap(); if (watch != null) locate(false); };

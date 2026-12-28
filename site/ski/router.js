@@ -140,7 +140,10 @@
     if (opts.toLifts) return { ok: true, lifts: map.lifts.map((l, i) => ({ i, minutes: time[l.a] / 60, cost: cost[l.a] })).filter(x => x.cost < Infinity && lState[x.i] === 'o').sort((a, b) => a.cost - b.cost) };
     // The way to a place beside the trails, such as a restaurant: the best point close by, then a short walk.
     const to = p => { let b = null; for (let i = 0; i < N; i++) if (cost[i] < Infinity) { const d = dist(nodes[i].p, p); if (d < 160 && (!b || cost[i] + d * 2 < b.c)) b = { i, d, c: cost[i] + d * 2 }; } if (!b) return null; const t = trace(b.i); return { ...t, node: b.i, walk: b.d, minutes: t.minutes + b.d / 54, line: [...t.line, p], m: t.line.reduce((a, q, i, l) => i ? a + dist(l[i - 1], q) : 0, 0) + b.d }; };
-    if (opts.all) return { ok: true, near, late, to, trails: reachable(map, net, wState, near, cost, time, prev, trace) };
+    // The way to a spot on the slopes, such as where someone was last seen: the reachable trail point closest to it.
+    const closest = p => { let b = null; for (let i = 0; i < N; i++) if (cost[i] < Infinity) { const d = dist(nodes[i].p, p); if (!b || d < b.d) b = { i, d }; } return b; };
+    const toSpot = (p, slack) => { const n = closest(p); if (!n) return null; let b = n, c = Infinity; for (let i = 0; i < N; i++) if (cost[i] < Infinity) { const d = dist(nodes[i].p, p), v = cost[i] + d * 5; if (d <= n.d + slack && v < c) { c = v; b = { i, d }; } } const t = trace(b.i); return { ...t, node: b.i, end: nodes[b.i].p, d: b.d, m: t.line.reduce((a, q, i, l) => i ? a + dist(l[i - 1], q) : 0, 0) }; };
+    if (opts.all) return { ok: true, near, late, to, closest, toSpot, trails: reachable(map, net, wState, near, cost, time, prev, trace) };
     if (cost[goal] === Infinity) return { ok: false, why: late ? 'late' : 'none', near };
     return { ok: true, ...trace(goal), near };
 
