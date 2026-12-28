@@ -128,7 +128,7 @@
         } else if (e.t === 'walk') { dt = e.L / 0.9; dc = dt * 1.6; }
         else {
           if (e.t === 'down' && e.l !== opts.goal && !opts.downloads) continue;
-          if (lState[e.l] !== 'o') continue;
+          if (lState[e.l] !== 'o' || (opts.noDrag && /^(platter|drag_lift)$/.test(map.lifts[e.l].t))) continue;
           const inf = lInfo[e.l], arrive = opts.minutes + time[u] / 60;
           let wait = WAIT;
           if (!opts.ignoreHours && inf) { const to = mins(inf.to), fr = mins(inf.from); if (to != null && arrive > to - 2) { late = true; continue; } if (fr != null && arrive < fr) wait = Math.max(WAIT, (fr - arrive) * 60); }
