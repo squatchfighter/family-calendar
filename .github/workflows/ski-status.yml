@@ -1,0 +1,40 @@
+name: Ski lift and trail status
+# Rechecks the Grand Massif bulletin every 5 minutes from about 7:40 to 17:40 (Paris time).
+# GitHub starts scheduled runs hours late, so one run stays up, loops, and starts the next one
+# before it reaches GitHub's 6-hour limit. It stops by itself after LAST_DAY in ski/status-loop.mjs.
+on:
+  schedule:
+    - cron: "11,41 0-15 * * *"
+  push:
+    branches: [main]
+    paths: ['ski/status-loop.mjs', 'ski/parse-bulletin.mjs', '.github/workflows/ski-status.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: ski-status
+  cancel-in-progress: false
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Get the status branch
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          git clone -q --depth 1 --branch ski-status "$url" status-branch || {
+            mkdir status-branch && cd status-branch && git init -q -b ski-status && git remote add origin "$url"
+            git commit -q --allow-empty -m "Latest lift and trail status"; }
+      - run: node ski/status-loop.mjs status-branch
+      - name: Start the next run
+        if: always() && github.ref_name == 'main'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          # Only while there is still ski time today (Paris).
+          h=$(TZ=Europe/Paris date +%H); [ "$h" -lt 17 ] && [ "$(date +%F)" \< "2027-01-04" ] && gh workflow run ski-status.yml --repo "${{ github.repository }}" --ref main || true
