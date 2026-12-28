@@ -260,10 +260,38 @@
     }, e => { if (e.code === 1) { denied = true; store.set('loc', null); me = null; paintMe(); if (byTap || routing) show('loc'); } buttons(); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 30000 });
     buttons();
   }
+  // Which way the phone points. It stays on this phone and only turns the cone on the person's own marker.
+  // iPhones ask once, and only after a tap, so it hangs on the taps people make anyway.
+  const CP = { ask: typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function', on: false, busy: false, no: false, x: 0, y: 0, deg: null, wide: 0, t: 0, shown: null };
+  function onTurn(e) {
+    let h = null, err = 20;
+    if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) { h = e.webkitCompassHeading; err = e.webkitCompassAccuracy; if (!(h >= 0) || err == null || err < 0) return; } // below zero means the compass has no reading
+    else if (e.absolute && e.alpha != null) { // Android: where the back of the phone, or its top edge when flat, points
+      const R1 = Math.PI / 180, a = e.alpha * R1, b = (e.beta || 0) * R1, g = (e.gamma || 0) * R1;
+      if (Math.abs(e.beta || 0) < 55) h = 360 - e.alpha; else h = Math.atan2(-Math.cos(a) * Math.sin(g) - Math.sin(a) * Math.sin(b) * Math.cos(g), -Math.sin(a) * Math.sin(g) + Math.cos(a) * Math.sin(b) * Math.cos(g)) / R1;
+    } else return;
+    h += (screen.orientation && screen.orientation.angle) || +window.orientation || 0; // the phone held sideways
+    const now = Date.now(), gap = CP.t ? Math.min(1, (now - CP.t) / 1000) : 1, k = CP.deg == null || now - CP.t > 3000 ? 1 : 1 - Math.exp(-gap / 0.25), q = h * Math.PI / 180;
+    CP.x += (Math.sin(q) - CP.x) * k; CP.y += (Math.cos(q) - CP.y) * k; CP.t = now; CP.wide = err; CP.on = true;
+    const first = CP.shown == null; CP.shown = 1; CP.deg = (Math.atan2(CP.x, CP.y) * 180 / Math.PI + 360) % 360; if (first) { if (me) paintMe(); if (panel === 'info') render(); } turnCone();
+  }
+  const listen = () => { for (const n of ['deviceorientation', 'deviceorientationabsolute']) { removeEventListener(n, onTurn); addEventListener(n, onTurn); } };
+  const compass = () => { // call it right in a tap
+    if (CP.on || CP.busy || CP.no || mode === 'view') return; if (!CP.ask) return listen();
+    CP.busy = true; let p; try { p = DeviceOrientationEvent.requestPermission(); } catch { CP.busy = false; return; }
+    p.then(v => { CP.busy = false; if (v === 'granted') listen(); else CP.no = true; if (panel === 'info') render(); }, () => { CP.busy = false; });
+  };
+  // Sharp when the compass is sure, wide and faint when it isn't, gone when there's no fresh reading.
+  function turnCone() {
+    const el = document.querySelector('.cone'); if (!el) return;
+    const live = CP.deg != null && Date.now() - CP.t < 4000 && CP.wide <= 90; el.hidden = !live; if (!live) return;
+    const half = Math.max(26, Math.min(75, CP.wide + 8)); el.style.setProperty('--half', half + 'deg'); el.style.opacity = CP.wide > 45 ? 0.4 : CP.wide > 25 ? 0.65 : 1; el.style.transform = `translate(-50%,-50%) rotate(${CP.deg.toFixed(1)}deg)`;
+  }
+  setInterval(turnCone, 2000);
   function paintMe() {
     G.me.clearLayers(); if (!me) return;
     if (me.acc > 25) L.circle(me.p, { radius: me.acc, stroke: false, fillColor: '#1f7bff', fillOpacity: 0.13, interactive: false }).addTo(G.me);
-    L.marker(me.p, { interactive: false, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [0, 0], html: P.on ? `<div class="face mine">${pic(P.emoji)}</div>` : `<div class="meDot${Date.now() - me.t > 90e3 ? ' old' : ''}">${course != null ? `<i style="transform:rotate(${course}deg)"></i>` : ''}</div>` }) }).addTo(G.me);
+    L.marker(me.p, { interactive: false, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [0, 0], html: '<div class="cone" hidden></div>' + (P.on ? `<div class="face mine">${pic(P.emoji)}</div>` : `<div class="meDot${Date.now() - me.t > 90e3 ? ' old' : ''}">${course != null && !(CP.deg != null && Date.now() - CP.t < 4000) ? `<i style="transform:rotate(${course}deg)"></i>` : ''}</div>`) }) }).addTo(G.me); turnCone();
   }
   // The map sizes itself to what matters where the phone is.
   function focus() {
@@ -720,6 +748,7 @@
       <h3>On the map</h3><ul>${['V', 'B', 'R', 'N'].map(d => `<li><i class="dot ${d}"></i><div><strong>${NAME[d]}</strong></div></li>`).join('')}<li><i class="dot lift"></i><div><strong>Open lift</strong></div></li><li><i class="dot"></i><div><strong>Gray and dotted: closed</strong><span>Dashed color: partly open or reserved. Thin dotted color: a link the resort gives no status for</span></div></li></ul>
       <div class="safe">Signs, closed ropes and ski patrol come first. In an emergency call <a href="tel:112">112</a>.</div>
       ${mode === 'view' ? '' : `<button class="btn" data-share>Send this map to someone</button><p class="mute">${mode === 'fam' ? 'The link is the private family one: it shows the chalet and who’s sharing. Send it only to people skiing with you.' : home ? 'The link you share includes the chalet’s position, so send it only to family.' : 'This map doesn’t know the chalet yet.'}</p>`}
+      ${CP.ask && !CP.on && me && mode !== 'view' ? `<button class="btn soft" data-cone>Show which way I’m facing</button>${CP.no ? '<p class="mute">Your phone said no to that. Close Safari, open the map again and tap Allow when it asks.</p>' : ''}` : ''}
       ${me && inArea() ? `<button class="btn soft" data-home>${home ? 'Move the chalet to where I am' : 'Put the chalet where I am'}</button>` : ''}
       <p class="mute">${mode === 'view' ? 'You see where each person last had the map open, and spots clear at midnight.' : mode === 'fam' ? 'Your location stays on this phone unless you tap Share.' : 'Each phone shows only its own location, and it stays on that phone.'} The map keeps working without signal after you’ve opened it once, with the last status it got.</p>
       <p class="mute">Status: <a href="https://bulletin.lumiplan.pro/displayAll.php?lang=fr&region=alpes&pays=france&station=grand-massif" target="_blank" rel="noopener">resort bulletin</a>. Trails and lifts © OpenStreetMap contributors. Background © IGN. Not an official resort map.</p>`;
@@ -825,6 +854,8 @@
     if (q('[data-home]')) { home = [+me.p[0].toFixed(5), +me.p[1].toFixed(5)]; store.set('home', home.join(',')); history.replaceState(null, '', privateHash()); pins(); return render(); }
     if (q('[data-share]')) { const url = location.origin + location.pathname + (mode === 'fam' || home ? privateHash() : ''); try { if (navigator.share) await navigator.share({ title: 'Our ski map', url }); else { await navigator.clipboard.writeText(url); e.target.textContent = 'Link copied'; } } catch { } }
   };
+  // The compass question comes with a tap on the map's own buttons, once per visit and never beside the location question.
+  document.addEventListener('click', e => { if (e.target.closest('#me, #go, [data-take], [data-way], [data-go], [data-col], [data-loop]') && me && !starting) compass(); else if (e.target.closest('[data-cone]')) { CP.no = false; compass(); } }, true);
   $('#body').addEventListener('click', tapped); $('#start').addEventListener('click', tapped);
 
   new ResizeObserver(() => document.documentElement.style.setProperty('--sheet', (innerWidth >= 700 ? 0 : $('#sheet').offsetHeight) + 'px')).observe($('#sheet'));
@@ -838,7 +869,7 @@
   setInterval(() => { if (!document.hidden) refresh(); }, 20e3);
   setInterval(() => { if (document.hidden) return; head(); if (me) paintMe(); if (!panel || panel === 'bus' || panel === 'who' || (placeT && placeT.who)) render(); }, 30e3);
   // A newer version of this page loads by itself when someone comes back to it, never in the middle of something.
-  const APP = '11'; let newer = false;
+  const APP = '12'; let newer = false;
   const fresh = async () => { try { const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim(); newer = /^\d+$/.test(v) && +v > +APP && sessionStorage.getItem('ski.tried') !== v; if (newer) { newer = v; navigator.serviceWorker?.getRegistration().then(g => g && g.update()).catch(() => { }); } } catch { } };
   const swap = async () => { await fresh(); if (!newer || routing || starting || panel || document.hidden) return; try { sessionStorage.setItem('ski.tried', newer); } catch { return; } location.reload(); };
   const wake = () => { if (document.hidden) { if (Date.now() - P.sent > 8e3) beat(true, true); return; } refresh(); look(); swap(); if (watch != null) locate(false); };

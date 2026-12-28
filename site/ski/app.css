@@ -137,3 +137,6 @@ html,body{overscroll-behavior:none}#body{overscroll-behavior:contain;padding-top
 /* finding someone */
 .crew{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.crew button{display:flex;align-items:center;gap:8px;min-height:48px;padding:5px 13px 5px 6px;border-radius:24px;background:var(--soft);font-size:16px;font-weight:700;line-height:1.12;text-align:left}.crew small{display:block;font-size:13px;font-weight:500;color:var(--mute)}
 .wh{display:flex;align-items:center;gap:10px}.btn.big{min-height:58px;font-size:19px}.who{cursor:pointer}
+
+/* which way the phone points */
+.cone{--half:30deg;position:absolute;left:0;top:0;width:150px;height:150px;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);background:conic-gradient(from calc(-1*var(--half)),rgba(20,102,224,.78) 0 calc(2*var(--half)),transparent 0);-webkit-mask:radial-gradient(circle,#000 18%,rgba(0,0,0,.5) 45%,transparent 70%);mask:radial-gradient(circle,#000 18%,rgba(0,0,0,.5) 45%,transparent 70%)}.cone[hidden]{display:none}
