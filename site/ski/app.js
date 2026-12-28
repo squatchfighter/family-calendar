@@ -60,7 +60,10 @@
   // Who holds the view-only link, in the family's own words. It travels in the link, never in this site.
   let viewers = null; try { viewers = decodeURIComponent((/&for=([^&]+)/.exec(location.hash) || [])[1] || '').slice(0, 40) || store.get('for'); } catch { } if (viewers) store.set('for', viewers);
   let starting = mode === 'fam' && !P.on && !store.get('started');
-  const EMOJI = [...'🦊🐻🐼🐯🦁🐸🐵🐧🦄🐙🦖🦈🐺🦅🦉🐶🐱🐰🐨🦝🐲🦋🐝🦔🚀⚡🔥⭐⛄🏂🍕🍩🌮🧀🥐🍫🎸👑🤠😎🥷👻🤖👽'];
+  // Many phones have no Sasquatch emoji yet, so this one is drawn here and looks the same everywhere.
+  const SQ = '\u{1FAC8}', SQUATCH = '<svg class="sq" viewBox="0 0 48 48" aria-hidden="true"><path fill="#5b3a22" d="M3 48c0-8 3-13 8-15l-3-1 3-3-3-2 3-3-2-3 3-2-1-4 4-1 0-4 4 1 2-5 3 3 3-4 2 4 4-2 1 5 4 0 0 4 4 2-2 3 3 3-3 3 3 2-3 3 3 1c5 2 7 8 7 15z"/><path fill="#7a5233" d="M8 48c1-6 3-9 6-11l2 4 3-3 2 5 3-4 3 4 2-5 3 3 2-4c3 2 5 5 6 11z"/><path fill="#d9a878" d="M15 20c0-5 4-6 9-4 5-2 9-1 9 4 0 3-1 5-1 7 0 5-4 8-8 8s-8-3-8-8c0-2-1-4-1-7z"/><path stroke="#5b3a22" stroke-width="2.4" stroke-linecap="round" d="m17 18 5 1.500m9-1.500-5 1.500"/><circle cx="20" cy="23" r="1.900" fill="#1c120a"/><circle cx="28" cy="23" r="1.900" fill="#1c120a"/><path fill="#a97448" d="M21.500 27q2.500-2.500 5 0-2.500 2-5 0z"/><path fill="none" stroke="#1c120a" stroke-width="1.700" stroke-linecap="round" d="M19.500 30q4.500 3.500 9 0"/></svg>';
+  const pic = e => e === SQ ? SQUATCH : esc(e), say = e => e === SQ ? 'Sasquatch' : e;
+  const EMOJI = [SQ, ...'🦌🦊🐻🐼🐯🦁🐸🐵🐧🦄🐙🦖🦈🐺🦅🦉🐶🐱🐰🐨🦝🐲🦋🐝🦔🚀⚡🔥⭐⛄🏂🍕🍩🌮🧀🥐🍫🎸👑🤠😎🥷👻🤖👽'];
   const privateHash = () => '#' + [home && 'home=' + home.join(','), mode === 'fam' && `fam=${token}.${secret}`, mode === 'fam' && viewers && 'for=' + encodeURIComponent(viewers)].filter(Boolean).join('&');
 
   // ---------- map ----------
@@ -223,7 +226,7 @@
   function paintMe() {
     G.me.clearLayers(); if (!me) return;
     if (me.acc > 25) L.circle(me.p, { radius: me.acc, stroke: false, fillColor: '#1f7bff', fillOpacity: 0.13, interactive: false }).addTo(G.me);
-    L.marker(me.p, { interactive: false, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [0, 0], html: P.on ? `<div class="face mine">${P.emoji}</div>` : `<div class="meDot${Date.now() - me.t > 90e3 ? ' old' : ''}">${course != null ? `<i style="transform:rotate(${course}deg)"></i>` : ''}</div>` }) }).addTo(G.me);
+    L.marker(me.p, { interactive: false, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [0, 0], html: P.on ? `<div class="face mine">${pic(P.emoji)}</div>` : `<div class="meDot${Date.now() - me.t > 90e3 ? ' old' : ''}">${course != null ? `<i style="transform:rotate(${course}deg)"></i>` : ''}</div>` }) }).addTo(G.me);
   }
   // The map sizes itself to what matters where the phone is.
   function focus() {
@@ -250,7 +253,7 @@
   map.on('dragstart', unfollow);
   map.getContainer().addEventListener('touchstart', e => { if (e.touches.length > 1) unfollow(); }, { passive: true });
   map.getContainer().addEventListener('wheel', unfollow, { passive: true });
-  function buttons() { const b = $('#me'); b.classList.toggle('on', !!me && follow); b.classList.toggle('paused', !me || !follow); b.querySelector('b').textContent = me ? 'Follow me' : 'Where am I?'; $('#go').textContent = mode === 'view' ? 'Show everyone' : routing ? 'Stop the directions' : 'Back to the gondola'; $('#me').hidden = mode === 'view'; const sb = $('#shareb'); sb.hidden = mode !== 'fam'; sb.textContent = P.on ? P.emoji + ' Sharing' : 'Share'; sb.classList.toggle('live', P.on); $('#go').classList.toggle('end', routing); $('#sheet').classList.toggle('routing', routing && !panel); for (const x of document.querySelectorAll('#bar [data-p]')) x.classList.toggle('sel', panel === x.dataset.p); }
+  function buttons() { const b = $('#me'); b.classList.toggle('on', !!me && follow); b.classList.toggle('paused', !me || !follow); b.querySelector('b').textContent = me ? 'Follow me' : 'Where am I?'; $('#go').textContent = mode === 'view' ? 'Show everyone' : routing ? 'Stop the directions' : 'Back to the gondola'; $('#me').hidden = mode === 'view'; const sb = $('#shareb'); sb.hidden = mode !== 'fam'; const sh = P.on ? pic(P.emoji) + ' Sharing' : 'Share'; if (sb._h !== sh) { sb.innerHTML = sh; sb._h = sh; } sb.classList.toggle('live', P.on); $('#go').classList.toggle('end', routing); $('#sheet').classList.toggle('routing', routing && !panel); for (const x of document.querySelectorAll('#bar [data-p]')) x.classList.toggle('sel', panel === x.dataset.p); }
   $('#me').onclick = () => { follow = true; if (watch == null || denied || !me) locate(true); if (me) { if (panel && !routing) close(); frame(true); } buttons(); };
   const whole = d => { const s = innerWidth >= 700 ? 0 : $('#sheet').offsetHeight, o = { paddingTopLeft: [6, home ? 112 : 70], paddingBottomRight: [home ? 96 : 6, s + 14] }; d ? map.flyToBounds(RESORT, { ...o, duration: d }) : map.fitBounds(RESORT, o); };
   $('#all').onclick = () => { unfollow(); whole(0.7); };
@@ -291,7 +294,7 @@
     }
     for (const g of done) g.all.forEach((x, i) => {
       const old = Date.now() + skew - x.at > 45 * 60e3, off = (i - (g.all.length - 1) / 2) * 52;
-      L.marker(g.all[0].p, { zIndexOffset: 900, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="who ${old ? 'old' : ''}" style="margin-left:${off}px"><div class="face">${esc(x.e)}</div><b>${esc(x.n || 'No name')}<small>${seen(x.at)}</small></b></div>` }) }).on('click', () => { unfollow(); map.flyTo(x.p, Math.max(map.getZoom(), 15), { duration: 0.6 }); }).addTo(G.people);
+      L.marker(g.all[0].p, { zIndexOffset: 900, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="who ${old ? 'old' : ''}" style="margin-left:${off}px"><div class="face">${pic(x.e)}</div><b>${esc(x.n || 'No name')}<small>${seen(x.at)}</small></b></div>` }) }).on('click', () => { unfollow(); map.flyTo(x.p, Math.max(map.getZoom(), 15), { duration: 0.6 }); }).addTo(G.people);
     });
   }
   function whereIs(p) {
@@ -300,7 +303,7 @@
     if (n && n.d < 60) { const w = (n.kind === 'way' ? map0.ways : map0.lifts)[n.i]; return n.kind === 'way' ? `on ${w.n}, ${/^[VBRN]$/.test(w.d) ? 'a ' + NAME[w.d].split(',')[0].toLowerCase() + ' trail' : 'a trail'}` : `at the ${w.n} lift`; }
     return n && n.d < 400 ? 'near the slopes' : 'off the slopes';
   }
-  const peopleList = () => people.length ? `<ul>${people.map((x, i) => `<li class="tap" data-who="${i}"><span class="face sm">${esc(x.e)}</span><div><strong>${esc(x.n || 'No name')}</strong><span>${esc(whereIs(x.p))}</span></div><span class="tag ${Date.now() + skew - x.at < 15 * 60e3 ? 'o' : ''}">${seen(x.at)}</span></li>`).join('')}</ul>` : '';
+  const peopleList = () => people.length ? `<ul>${people.map((x, i) => `<li class="tap" data-who="${i}"><span class="face sm">${pic(x.e)}</span><div><strong>${esc(x.n || 'No name')}</strong><span>${esc(whereIs(x.p))}</span></div><span class="tag ${Date.now() + skew - x.at < 15 * 60e3 ? 'o' : ''}">${seen(x.at)}</span></li>`).join('')}</ul>` : '';
   const draft = { name: P.name, pick: P.emoji, taken: [], all: EMOJI, msg: '', code: false, wait: false };
   async function loadEmojis() { try { const a = await svc('/emojis', { id: pid }); if (a.status !== 200) throw 0; draft.taken = a.taken; if (a.mine) { P.emoji = a.mine.emoji; P.code = a.mine.code; store.set('emoji', P.emoji); store.set('code', P.code); draft.pick = draft.pick || P.emoji; } else if (P.emoji) { P.emoji = ''; P.code = ''; draft.pick = ''; } if (draft.taken.includes(draft.pick) && !draft.code) draft.pick = ''; draft.err = false; } catch { draft.err = true; } paintForm(); }
   // The form is built once and then only touched up, so the keyboard stays put while someone types.
@@ -311,7 +314,7 @@
   function paintForm() {
     const n = $('#nm'); if (!n) return;
     if (n.value !== draft.name && document.activeElement !== n) n.value = draft.name;
-    const h = draft.all.map(e => { const t = draft.taken.includes(e); return `<button data-e="${e}" class="${draft.pick === e ? 'sel' : ''} ${t && !draft.code ? 'gone' : ''}" ${t && !draft.code ? 'disabled' : ''} aria-label="${e}${t ? ', taken' : ''}">${e}</button>`; }).join('');
+    const h = draft.all.map(e => { const t = draft.taken.includes(e); return `<button data-e="${e}" class="${draft.pick === e ? 'sel' : ''} ${t && !draft.code ? 'gone' : ''}" ${t && !draft.code ? 'disabled' : ''} aria-label="${say(e)}${t ? ', taken' : ''}">${pic(e)}</button>`; }).join('');
     const g = $('#emo'); if (g._h !== h) { g.innerHTML = h; g._h = h; }
     $('#cdw').hidden = !draft.code; $('#tkn').hidden = draft.code || !draft.taken.length;
     const m = $('#fmsg'); m.hidden = !draft.msg; m.textContent = draft.msg;
@@ -331,7 +334,7 @@
       draft.code = false; draft.edit = false; const first = starting; leaveStart(); if (me) { paintMe(); beat(true); } drawPeople();
       if (panel !== 'loc') panel = first ? null : 'share'; render(); if (first && me && follow) frame(true); return;
     }
-    draft.msg = { 409: `Someone already has ${draft.pick}. Pick another one.`, 403: 'That code doesn’t match.', 429: 'Too many wrong codes. Try again in an hour.' }[a.status] || 'No connection. Try again when you have signal, or open the map without sharing.';
+    draft.msg = { 409: `Someone already has ${say(draft.pick)}. Pick another one.`, 403: 'That code doesn’t match.', 429: 'Too many wrong codes. Try again in an hour.' }[a.status] || 'No connection. Try again when you have signal, or open the map without sharing.';
     if (a.status === 409) { draft.pick = ''; loadEmojis(); } paintForm();
   }
   function openStart() {
@@ -455,8 +458,8 @@
     },
     share() {
       const err = draft.msg ? `<p class="warnt"><b>${esc(draft.msg)}</b></p>` : '';
-      if (P.on && !draft.edit) return X + `<h2>${P.emoji} You’re sharing as ${esc(P.name)}</h2><p>${!me ? 'Waiting for your location.' : !inArea() ? 'You’re outside the ski area, so nothing is sent.' : P.bad ? 'No signal, so your last spot hasn’t gone out yet. It keeps trying.' : P.ok ? 'Your family’s private map shows you now.' : 'Sending your spot…'}</p>${err}<button class="btn" data-stop>Stop sharing</button><button class="btn soft" data-edit>Change name or emoji</button><p class="mute">Your code is <b>${esc(P.code)}</b>. It gets ${P.emoji} back if you change phones, so take a screenshot.</p><p class="mute">It sends only while this map is open on your screen, in the ski area. Everyone’s spots clear at midnight.</p>`;
-      return X + `<h2>${P.on ? 'Change name or emoji' : 'Let your family see you'}</h2><p class="mute">${viewers ? esc(viewers) + ', and everyone' : 'Everyone'} with the family’s private links can see you, and only where you last had this map open.</p>${form()}<p class="warnt" id="fmsg" hidden></p><button class="btn" data-start></button>`;
+      if (P.on && !draft.edit) return X + `<h2>${pic(P.emoji)} You’re sharing as ${esc(P.name)}</h2><p>${!me ? 'Waiting for your location.' : !inArea() ? 'You’re outside the ski area, so nothing is sent.' : P.bad ? 'No signal, so your last spot hasn’t gone out yet. It keeps trying.' : P.ok ? 'Your family’s private map shows you now.' : 'Sending your spot…'}</p>${err}<button class="btn" data-edit>Change emoji or name</button><button class="btn soft" data-stop>Stop sharing</button><p class="mute">Your code is <b>${esc(P.code)}</b>. It gets ${pic(P.emoji)} back if you change phones, so take a screenshot.</p><p class="mute">It sends only while this map is open on your screen, in the ski area. Everyone’s spots clear at midnight.</p>`;
+      return X + `<h2>${P.on ? 'Change emoji or name' : 'Let your family see you'}</h2><p class="mute">${viewers ? esc(viewers) + ', and everyone' : 'Everyone'} with the family’s private links can see you, and only where you last had this map open.</p>${form()}<p class="warnt" id="fmsg" hidden></p><button class="btn" data-start></button>`;
     },
     loc() { return X + `<h2>Turn on location</h2><p>Your phone isn’t sharing its location with this page.</p><ul><li><div><strong>1. Open Settings, then Privacy & Security, then Location Services</strong></div></li><li><div><strong>2. Tap Safari Websites and pick “While Using the App”</strong></div></li><li><div><strong>3. Come back here and tap “Where am I?”</strong></div></li></ul><p class="mute">${P.on ? 'It goes only to your family’s private map.' : 'Your location stays on this phone.'}</p>`; },
     route() {

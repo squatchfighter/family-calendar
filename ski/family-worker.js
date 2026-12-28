@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 // Passes the family's last positions from their phones to a private view-only link.
 // Names and positions arrive encrypted by the phones; this service can't read them.
 // It keeps one latest entry per phone, clears them all at midnight (Paris), and writes no logs.
-const EMOJI = [...'🦊🐻🐼🐯🦁🐸🐵🐧🦄🐙🦖🦈🐺🦅🦉🐶🐱🐰🐨🦝🐲🦋🐝🦔🚀⚡🔥⭐⛄🏂🍕🍩🌮🧀🥐🍫🎸👑🤠😎🥷👻🤖👽'];
+const EMOJI = ['\u{1FAC8}', ...'🦌🦊🐻🐼🐯🦁🐸🐵🐧🦄🐙🦖🦈🐺🦅🦉🐶🐱🐰🐨🦝🐲🦋🐝🦔🚀⚡🔥⭐⛄🏂🍕🍩🌮🧀🥐🍫🎸👑🤠😎🥷👻🤖👽'];
 const enc = new TextEncoder();
 const same = async (a, b) => { if (!a || !b) return false; const [x, y] = await Promise.all([a, b].map(s => crypto.subtle.digest('SHA-256', enc.encode(s)))); return crypto.subtle.timingSafeEqual(x, y); };
 const paris = t => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(t);

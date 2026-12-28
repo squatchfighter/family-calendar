@@ -91,3 +91,5 @@ li.tap{cursor:pointer}
 .here{font-size:15px;margin:0 0 6px}.near li{padding:9px 0;min-height:58px}.near strong{font-size:19px;line-height:1.2}.near span{font-size:16px;color:var(--ink)}.near .dot{width:26px;height:26px}.near em{font:600 26px/1 sans-serif;color:var(--mute)}
 h2 .dot{display:inline-block;vertical-align:-2px}
 #sheet:has(.near) #body{max-height:37vh}
+
+.sq{width:1.25em;height:1.25em;vertical-align:-.28em}.face .sq{width:34px;height:34px;border-radius:50%}.face.sm .sq{width:31px;height:31px}.emo .sq{width:34px;height:34px;display:block;margin:auto}
