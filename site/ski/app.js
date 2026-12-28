@@ -265,33 +265,62 @@
   const CP = { ask: typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function', on: false, busy: false, no: false, x: 0, y: 0, deg: null, wide: 0, t: 0, shown: null };
   function onTurn(e) {
     let h = null, err = 20;
-    if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) { h = e.webkitCompassHeading; err = e.webkitCompassAccuracy; if (!(h >= 0) || err == null || err < 0) return; } // below zero means the compass has no reading
+    if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) { h = e.webkitCompassHeading; err = e.webkitCompassAccuracy; if (!(h >= 0) || err == null || err < 0) { CP.off = Date.now(); return; } } // below zero means the compass has no reading
     else if (e.absolute && e.alpha != null) { // Android: where the back of the phone, or its top edge when flat, points
       const R1 = Math.PI / 180, a = e.alpha * R1, b = (e.beta || 0) * R1, g = (e.gamma || 0) * R1;
       if (Math.abs(e.beta || 0) < 55) h = 360 - e.alpha; else h = Math.atan2(-Math.cos(a) * Math.sin(g) - Math.sin(a) * Math.sin(b) * Math.cos(g), -Math.sin(a) * Math.sin(g) + Math.cos(a) * Math.sin(b) * Math.cos(g)) / R1;
     } else return;
     h += (screen.orientation && screen.orientation.angle) || +window.orientation || 0; // the phone held sideways
     const now = Date.now(), gap = CP.t ? Math.min(1, (now - CP.t) / 1000) : 1, k = CP.deg == null || now - CP.t > 3000 ? 1 : 1 - Math.exp(-gap / 0.25), q = h * Math.PI / 180;
-    CP.x += (Math.sin(q) - CP.x) * k; CP.y += (Math.cos(q) - CP.y) * k; CP.t = now; CP.wide = err; CP.on = true;
+    CP.x += (Math.sin(q) - CP.x) * k; CP.y += (Math.cos(q) - CP.y) * k; CP.t = now; CP.wide = err; if (!CP.on) { CP.on = true; store.set('compass', '1'); }
     const first = CP.shown == null; CP.shown = 1; CP.deg = (Math.atan2(CP.x, CP.y) * 180 / Math.PI + 360) % 360; if (first) { if (me) paintMe(); if (panel === 'info') render(); } turnCone();
   }
+  if (store.get('compass') && mode !== 'view') setTimeout(() => listen(), 0); // allowed earlier: phones that remember it need no tap
   const listen = () => { for (const n of ['deviceorientation', 'deviceorientationabsolute']) { removeEventListener(n, onTurn); addEventListener(n, onTurn); } };
-  const compass = () => { // call it right in a tap
-    if (CP.on || CP.busy || CP.no || mode === 'view') return; if (!CP.ask) return listen();
-    CP.busy = true; let p; try { p = DeviceOrientationEvent.requestPermission(); } catch { CP.busy = false; return; }
-    p.then(v => { CP.busy = false; if (v === 'granted') listen(); else CP.no = true; if (panel === 'info') render(); }, () => { CP.busy = false; });
-  };
+  // Has to run right inside a tap, or an iPhone won't put its question up. Answers ok, no, or error.
+  function compass() {
+    if (mode === 'view' || CP.busy) return null; if (typeof DeviceOrientationEvent === 'undefined') return Promise.resolve('none');
+    if (!CP.ask) { if (!CP.on) listen(); return Promise.resolve('ok'); }
+    let p; try { p = DeviceOrientationEvent.requestPermission(); } catch { return Promise.resolve('error'); }
+    CP.busy = true;
+    return Promise.resolve(p).then(v => { CP.busy = false; CP.no = v !== 'granted'; if (CP.no) { store.set('compass', null); if (panel === 'info') render(); return 'no'; } if (!live()) listen(); return 'ok'; }, () => { CP.busy = false; return 'error'; });
+  }
+  const live = () => CP.deg != null && Date.now() - CP.t < 15e3 && !(CP.off && CP.off > CP.t && Date.now() - CP.off < 15e3);
+  const facing = () => `Facing ${CP.wide > 45 ? 'roughly ' : ''}${['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(CP.deg / 45) % 8]}`;
+  // A line at the top of the map, over whatever is open.
+  let sayT = 0, sayLive = false;
+  function tell(text, ms, isLive) { const el = $('#say'); clearTimeout(sayT); sayLive = !!isLive; el.textContent = text; el.classList.toggle('long', text.length > 40); el.hidden = !text; if (text) sayT = setTimeout(() => { el.hidden = true; sayLive = false; }, ms); }
+  // A tap on someone's own icon: the compass comes on, the map goes to them and says which way they face.
+  let faceN = 0;
+  function faceMe() {
+    const n = ++faceN, app = navigator.standalone || matchMedia('(display-mode: standalone)').matches, was = live(), q = was ? Promise.resolve('ok') : compass();
+    follow = true; if (panel && !routing && !isTo()) close(); buttons(); frame(true);
+    if (was) return tell(facing(), 8000, true);
+    if (!q) return tell('Tap Allow to see which way you’re facing.', 8000);
+    tell('Turning on the compass…', 20e3);
+    q.then(async v => {
+      if (n !== faceN) return;
+      if (v === 'ok') { for (let i = 0; i < 12 && !live(); i++) await new Promise(f => setTimeout(f, 250)); if (n !== faceN) return; paintMe(); if (panel === 'info' || !panel) render(); return live() ? tell(facing(), 8000, true) : tell('No compass reading yet. Move your phone in a figure 8, then tap your icon again.', 12e3); }
+      tell(v === 'no' ? `Your phone said no to the compass. ${app ? 'Close this map fully' : 'Close Safari fully'}, open it again, tap your icon and choose Allow.` : v === 'none' ? 'This browser has no compass. Open the map in Safari.' : 'The compass didn’t start. Tap your icon once more.', 15e3);
+    });
+  }
+  // The icon itself is redrawn with every GPS fix, so the tap is matched by where it lands. It wins over a face on top of it.
+  map.getContainer().addEventListener('click', e => {
+    if (!me || mode === 'view' || map.dragging.moved()) return; const b = map.getContainer().getBoundingClientRect(), q = map.latLngToContainerPoint(me.p);
+    if (Math.hypot(e.clientX - b.left - q.x, e.clientY - b.top - q.y) > 32 || e.target.closest('.leaflet-control')) return;
+    e.stopPropagation(); e.preventDefault(); faceMe();
+  }, true);
   // Sharp when the compass is sure, wide and faint when it isn't, gone when there's no fresh reading.
   function turnCone() {
     const el = document.querySelector('.cone'); if (!el) return;
-    const live = CP.deg != null && Date.now() - CP.t < 4000 && CP.wide <= 90; el.hidden = !live; if (!live) return;
-    const half = Math.max(26, Math.min(75, CP.wide + 8)); el.style.setProperty('--half', half + 'deg'); el.style.opacity = CP.wide > 45 ? 0.4 : CP.wide > 25 ? 0.65 : 1; el.style.transform = `translate(-50%,-50%) rotate(${CP.deg.toFixed(1)}deg)`;
+    const up = live(); el.hidden = !up; if (sayLive) { if (up) $('#say').textContent = facing(); else tell(''); } if (!up) return;
+    const half = Math.max(26, Math.min(80, CP.wide + 8)); el.style.setProperty('--half', half + 'deg'); el.style.opacity = CP.wide > 45 ? 0.4 : CP.wide > 25 ? 0.65 : 1; el.style.transform = `translate(-50%,-50%) rotate(${CP.deg.toFixed(1)}deg)`;
   }
   setInterval(turnCone, 2000);
   function paintMe() {
     G.me.clearLayers(); if (!me) return;
     if (me.acc > 25) L.circle(me.p, { radius: me.acc, stroke: false, fillColor: '#1f7bff', fillOpacity: 0.13, interactive: false }).addTo(G.me);
-    L.marker(me.p, { interactive: false, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [0, 0], html: '<div class="cone" hidden></div>' + (P.on ? `<div class="face mine">${pic(P.emoji)}</div>` : `<div class="meDot${Date.now() - me.t > 90e3 ? ' old' : ''}">${course != null && !(CP.deg != null && Date.now() - CP.t < 4000) ? `<i style="transform:rotate(${course}deg)"></i>` : ''}</div>`) }) }).addTo(G.me); turnCone();
+    L.marker(me.p, { interactive: false, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [0, 0], html: '<div class="cone" hidden></div>' + (P.on ? `<div class="face mine">${pic(P.emoji)}</div>` : `<div class="meDot${Date.now() - me.t > 90e3 ? ' old' : ''}">${course != null && !live() ? `<i style="transform:rotate(${course}deg)"></i>` : ''}</div>`) }) }).addTo(G.me); turnCone();
   }
   // The map sizes itself to what matters where the phone is.
   function focus() {
@@ -358,8 +387,9 @@
       const q = map.latLngToContainerPoint(x.p), g = done.find(o => o.q.distanceTo(q) < 44);
       if (g) g.all.push(x); else done.push({ q, all: [x] });
     }
+    const mine = me && mode !== 'view' ? map.latLngToContainerPoint(me.p) : null;
     for (const g of done) g.all.forEach((x, i) => {
-      const old = Date.now() + skew - x.at > 45 * 60e3, off = (i - (g.all.length - 1) / 2) * 52;
+      const old = Date.now() + skew - x.at > 45 * 60e3, by = mine && mine.distanceTo(map.latLngToContainerPoint(g.all[0].p)) < 46, off = by ? (i + 1) * 52 : (i - (g.all.length - 1) / 2) * 52;
       L.marker(g.all[0].p, { zIndexOffset: 900, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="who ${old ? 'old' : ''}" style="margin-left:${off}px"><div class="face">${pic(x.e)}</div><b>${esc(x.n || 'No name')}<small>${seen(x.at)}</small></b></div>` }) }).on('click', () => { if (mode === 'fam') return meet(x.e); unfollow(); map.flyTo(x.p, Math.max(map.getZoom(), 15), { duration: 0.6 }); }).addTo(G.people);
     });
   }
@@ -699,7 +729,7 @@
       const n = me.near; let where = '';
       if (me.place === 'valley') where = `You’re in the valley, ${m2(R.dist(me.p, BASE))} from the gondola base.`;
       else if (n && n.d < 40 + me.acc / 2) { const w = (n.kind === 'way' ? map0.ways : map0.lifts)[n.i]; where = w.n ? `You’re ${n.kind === 'way' ? 'on' : 'at'} ${esc(w.n)}${n.kind === 'way' ? ` <span class="mute">(${NAME[w.d].split(',')[0].toLowerCase()})</span>` : ''}` : ''; }
-      return `${where ? `<p class="here">${where}</p>` : ''}${loopBtn()}${colorBar()}${placeBar()}${crew()}${nearList()}${facts()}`;
+      return `${where ? `<p class="here">${where}</p>` : ''}${CP.on ? '' : '<p class="mute tip">Tap your icon to see which way you face.</p>'}${loopBtn()}${colorBar()}${placeBar()}${crew()}${nearList()}${facts()}`;
     },
     share() {
       const err = draft.msg ? `<p class="warnt"><b>${esc(draft.msg)}</b></p>` : '';
@@ -748,7 +778,7 @@
       <h3>On the map</h3><ul>${['V', 'B', 'R', 'N'].map(d => `<li><i class="dot ${d}"></i><div><strong>${NAME[d]}</strong></div></li>`).join('')}<li><i class="dot lift"></i><div><strong>Open lift</strong></div></li><li><i class="dot"></i><div><strong>Gray and dotted: closed</strong><span>Dashed color: partly open or reserved. Thin dotted color: a link the resort gives no status for</span></div></li></ul>
       <div class="safe">Signs, closed ropes and ski patrol come first. In an emergency call <a href="tel:112">112</a>.</div>
       ${mode === 'view' ? '' : `<button class="btn" data-share>Send this map to someone</button><p class="mute">${mode === 'fam' ? 'The link is the private family one: it shows the chalet and who’s sharing. Send it only to people skiing with you.' : home ? 'The link you share includes the chalet’s position, so send it only to family.' : 'This map doesn’t know the chalet yet.'}</p>`}
-      ${CP.ask && !CP.on && me && mode !== 'view' ? `<button class="btn soft" data-cone>Show which way I’m facing</button>${CP.no ? '<p class="mute">Your phone said no to that. Close Safari, open the map again and tap Allow when it asks.</p>' : ''}` : ''}
+      ${me && mode !== 'view' && !live() ? '<button class="btn soft" data-cone>Show which way I’m facing</button>' : ''}
       ${me && inArea() ? `<button class="btn soft" data-home>${home ? 'Move the chalet to where I am' : 'Put the chalet where I am'}</button>` : ''}
       <p class="mute">${mode === 'view' ? 'You see where each person last had the map open, and spots clear at midnight.' : mode === 'fam' ? 'Your location stays on this phone unless you tap Share.' : 'Each phone shows only its own location, and it stays on that phone.'} The map keeps working without signal after you’ve opened it once, with the last status it got.</p>
       <p class="mute">Status: <a href="https://bulletin.lumiplan.pro/displayAll.php?lang=fr&region=alpes&pays=france&station=grand-massif" target="_blank" rel="noopener">resort bulletin</a>. Trails and lifts © OpenStreetMap contributors. Background © IGN. Not an official resort map.</p>`;
@@ -835,6 +865,7 @@
     if (q('[data-edit]')) { draft.edit = true; draft.name = P.name; draft.pick = P.emoji; loadEmojis(); return render(); }
     if (t = q('[data-max]')) { max = +t.dataset.max; store.set('max', max); return reroute(true); }
     if (t = q('[data-to]')) { const x = (nearby()?.list || []).find(v => v.key === t.dataset.to); return x ? show('trail', x.ways[0]) : render(); }
+    if (q('[data-cone]')) return faceMe();
     if (t = q('[data-meet]')) return meet(t.dataset.meet);
     if (t = q('[data-take]')) { const x = people.find(v => v.e === t.dataset.take); if (!x) return render(); if (!me) locate(true); openTo('col', 'B'); colKey = null; colQuick = null; placeT = target(x); drawTo(); render(); return frame(true); }
     if (t = q('[data-pl]')) return show('eat', t.dataset.pl);
@@ -855,7 +886,7 @@
     if (q('[data-share]')) { const url = location.origin + location.pathname + (mode === 'fam' || home ? privateHash() : ''); try { if (navigator.share) await navigator.share({ title: 'Our ski map', url }); else { await navigator.clipboard.writeText(url); e.target.textContent = 'Link copied'; } } catch { } }
   };
   // The compass question comes with a tap on the map's own buttons, once per visit and never beside the location question.
-  document.addEventListener('click', e => { if (e.target.closest('#me, #go, [data-take], [data-way], [data-go], [data-col], [data-loop]') && me && !starting) compass(); else if (e.target.closest('[data-cone]')) { CP.no = false; compass(); } }, true);
+document.addEventListener('click', e => { if (e.target.closest('#me, #go, [data-take], [data-way], [data-go], [data-col], [data-loop]') && me && !starting && !CP.on && !CP.no) compass(); }, true);
   $('#body').addEventListener('click', tapped); $('#start').addEventListener('click', tapped);
 
   new ResizeObserver(() => document.documentElement.style.setProperty('--sheet', (innerWidth >= 700 ? 0 : $('#sheet').offsetHeight) + 'px')).observe($('#sheet'));
@@ -869,7 +900,7 @@
   setInterval(() => { if (!document.hidden) refresh(); }, 20e3);
   setInterval(() => { if (document.hidden) return; head(); if (me) paintMe(); if (!panel || panel === 'bus' || panel === 'who' || (placeT && placeT.who)) render(); }, 30e3);
   // A newer version of this page loads by itself when someone comes back to it, never in the middle of something.
-  const APP = '12'; let newer = false;
+  const APP = '13'; let newer = false;
   const fresh = async () => { try { const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim(); newer = /^\d+$/.test(v) && +v > +APP && sessionStorage.getItem('ski.tried') !== v; if (newer) { newer = v; navigator.serviceWorker?.getRegistration().then(g => g && g.update()).catch(() => { }); } } catch { } };
   const swap = async () => { await fresh(); if (!newer || routing || starting || panel || document.hidden) return; try { sessionStorage.setItem('ski.tried', newer); } catch { return; } location.reload(); };
   const wake = () => { if (document.hidden) { if (Date.now() - P.sent > 8e3) beat(true, true); return; } refresh(); look(); swap(); if (watch != null) locate(false); };

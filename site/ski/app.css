@@ -140,3 +140,4 @@ html,body{overscroll-behavior:none}#body{overscroll-behavior:contain;padding-top
 
 /* which way the phone points */
 .cone{--half:30deg;position:absolute;left:0;top:0;width:150px;height:150px;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);background:conic-gradient(from calc(-1*var(--half)),rgba(20,102,224,.78) 0 calc(2*var(--half)),transparent 0);-webkit-mask:radial-gradient(circle,#000 18%,rgba(0,0,0,.5) 45%,transparent 70%);mask:radial-gradient(circle,#000 18%,rgba(0,0,0,.5) 45%,transparent 70%)}.cone[hidden]{display:none}
+#say{position:fixed;z-index:1001;top:calc(env(safe-area-inset-top) + 64px);left:10px;max-width:calc(100% - 90px);padding:10px 16px;border-radius:14px;background:#1466e0;color:#fff;font-size:20px;font-weight:700;line-height:1.25;box-shadow:0 2px 12px rgba(15,39,71,.4);pointer-events:none}#say.long{font-size:16px;font-weight:600;background:var(--navy)}#say[hidden]{display:none}
