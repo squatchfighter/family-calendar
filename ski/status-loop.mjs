@@ -1,7 +1,7 @@
 // Rechecks the resort's bulletin every 5 minutes during ski hours and publishes a small
 // status.json on the ski-status branch, which the map reads. Nothing personal is in it.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readdirSync, readFileSync, unlinkSync } from 'node:fs';
 import { parseBulletin } from './parse-bulletin.mjs';
 import { fileURLToPath } from 'node:url';
 
@@ -40,6 +40,12 @@ export async function check(prev, log) {
 
 function publish(status, log) {
   writeFileSync(`${dir}/status.json`, JSON.stringify(status));
+  // GitHub may serve a file up to 5 minutes old under the same name, so every 5-minute slot
+  // also gets a name of its own (s/<slot>.json) that phones can ask for the moment it exists.
+  mkdirSync(`${dir}/s`, { recursive: true });
+  const slot = Math.floor(Date.now() / EVERY);
+  writeFileSync(`${dir}/s/${slot}.json`, JSON.stringify(status));
+  for (const f of readdirSync(`${dir}/s`)) if (parseInt(f) < slot - 5) unlinkSync(`${dir}/s/${f}`);
   writeFileSync(`${dir}/log.json`, JSON.stringify(log.slice(-600)));
   git('add', '-A');
   git('commit', '-q', '--amend', '-m', 'Latest lift and trail status', '--date=now');

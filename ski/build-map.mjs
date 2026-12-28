@@ -1,6 +1,6 @@
 // Turns the raw public data (see fetch-map.mjs) into site/ski/map.json.
 // Usage: node ski/build-map.mjs <raw folder>
-import { readFileSync, writeFileSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { parseBulletin } from './parse-bulletin.mjs';
 const raw = process.argv[2], out = new URL('../site/ski/', import.meta.url).pathname;
 const els = JSON.parse(readFileSync(`${raw}/osm.json`, 'utf8')).elements;
@@ -70,6 +70,10 @@ for (const e of els) {
   if (!m.length && t.aerialway === 'magic_carpet') continue;     // small beginners' belts the resort doesn't list
   lifts.push({ id: e.id, n: t.name || '', t: t.aerialway, k: m.map(key), c, L: Math.round(len(c)), dn: t.aerialway === 'gondola' && !/benne/i.test(t.name) || undefined });
 }
+// Another small resort (Romme) falls inside the picture: leave it out.
+const romme = lifts.filter(l => /^(Vagnys|Pralet)$/.test(l.n)).map(l => l.c[l.c.length >> 1]);
+const other = w => !w.k.length && romme.some(r => dist(r, w.c[w.c.length >> 1]) < 2000);
+for (const a of [ways, lifts]) for (let i = a.length; i--;) if (other(a[i])) a.splice(i, 1);
 // ---------- places ----------
 const places = [];
 const at = e => e.lat ? [e.lat, e.lon] : e.bounds ? [(e.bounds.minlat + e.bounds.maxlat) / 2, (e.bounds.minlon + e.bounds.maxlon) / 2] : null;
@@ -87,9 +91,8 @@ const stop = n => { const e = els.find(x => x.tags?.highway === 'bus_stop' && x.
 const stops = { gme: stop('Grand Massif Express'), pont: stop('Pont de Clévieux'), beules: stop('Les Beules'), vercland: stop('Vercland Télécabine') };
 const areas = els.filter(e => e.type === 'way' && e.tags?.area === 'yes' && e.tags['piste:type'] === 'downhill').map(e => ({ d: DIFF[e.tags['piste:difficulty']] || '', n: e.tags.name || '', c: e.geometry.map(g => [+g.lat.toFixed(5), +g.lon.toFixed(5)]) }));
 for (const a of areas) { const w = ways.filter(w => w.n === a.n && w.n).sort((x, y) => dist(x.c[0], a.c[0]) - dist(y.c[0], a.c[0]))[0]; a.k = w?.k || []; delete a.n; }
-const map = { made: new Date().toISOString().slice(0, 10), ways: ways.map(({ sec, ...w }) => w), lifts, areas: areas.filter(a => a.k.length), places, stops, img: { plan: [45.975, 6.625, 46.105, 6.80], detail: [45.99, 6.665, 46.087, 6.757] } };
+const map = { made: new Date().toISOString().slice(0, 10), ways: ways.map(({ sec, ...w }) => w), lifts, areas: areas.filter(a => a.k.length), places, stops };
 writeFileSync(out + 'map.json', JSON.stringify(map));
-for (const f of ['plan', 'detail']) copyFileSync(`${raw}/${f}.jpg`, `${out}${f}.jpg`);
 if (process.argv[3] === '-v') {
   console.log('trails', ways.length, 'with status', ways.filter(w => w.k.length).length, 'km', Math.round(ways.reduce((s, w) => s + w.L, 0) / 1000), 'km without status', (ways.filter(w => !w.k.length).reduce((s, w) => s + w.L, 0) / 1000).toFixed(1));
   console.log('several sectors:', ways.filter(w => w.sec).map(w => `${w.n}@${w.c[0].slice(0, 2)}→${w.k[0]}`).join('\n  '));
