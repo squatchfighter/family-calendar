@@ -30,13 +30,13 @@ writeFileSync(`${out}/bulletin.html`, await b.text());
 
 // Background: IGN (open licence), one picture in web-mercator so it lines up with GPS.
 const R = 6378137, X = l => l * Math.PI / 180 * R, Y = l => R * Math.log(Math.tan(Math.PI / 4 + l * Math.PI / 360));
-const W = 3600;
+const WIDTH = { plan: 3600, detail: 3200 };
 for (const [name, layer, c] of [['plan', 'GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2'], ['detail', 'GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', [6.665, 45.99, 6.757, 46.087]]]) {
-  const [w0, s0, e0, n0] = c || [w, s, e, n], box = [X(w0), Y(s0), X(e0), Y(n0)], H = Math.round(W * (box[3] - box[1]) / (box[2] - box[0]));
+  const [w0, s0, e0, n0] = c || [w, s, e, n], W = WIDTH[name], box = [X(w0), Y(s0), X(e0), Y(n0)], H = Math.round(W * (box[3] - box[1]) / (box[2] - box[0]));
   const u = `https://data.geopf.fr/wms-r/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${layer}&STYLES=&CRS=EPSG:3857&BBOX=${box.join(',')}&WIDTH=${W}&HEIGHT=${H}&FORMAT=image/jpeg`;
   const r = await fetch(u, { headers: UA });
   const buf = Buffer.from(await r.arrayBuffer());
-  console.log(name, r.status, r.headers.get('content-type'), buf.length, W, H);
+  console.log(name, r.status, r.headers.get('content-type'), buf.length, H);
   writeFileSync(`${out}/${name}.${/jpeg/.test(r.headers.get('content-type')) ? 'jpg' : 'txt'}`, buf);
 }
 // Heights for every trail and lift point.
