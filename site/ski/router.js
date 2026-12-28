@@ -156,7 +156,7 @@
   function tidy(steps) {
     const out = [];
     for (const s of steps) {
-      const small = (s.t === 'walk' && s.L < 60) || (s.t === 'ski' && !s.n && s.L < 90);
+      const small = (s.t === 'walk' && s.L < 60) || (s.t === 'ski' && s.L < (s.n ? 80 : 90) && out.length);
       const last = out[out.length - 1];
       if (small) { if (last && last.t !== 'lift' && last.t !== 'down') last.L += s.L; continue; }
       if (last && s.t === 'ski' && last.t === 'ski' && last.n === s.n && last.d === s.d) { last.L += s.L; last.line = last.line.concat(s.line); continue; }

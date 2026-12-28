@@ -68,3 +68,14 @@ no-school days and breaks, and the next Notre Dame, FCK and USWNT games.
 - `config/school.json`: no-school days
 - `.github/workflows/update.yml`: runs every 10 minutes and publishes to GitHub Pages
 - `.github/workflows/keepalive.yml`: a monthly commit so GitHub doesn't pause the schedule after 60 days without activity
+
+## Ski map (`site/ski/`)
+
+A separate page at `/family-calendar/ski/`. It doesn't touch the kitchen display.
+
+- `site/ski/`: the map (page, routes, trail lines, background tiles). It works offline after the first visit.
+- `.github/workflows/ski-status.yml` + `ski/status-loop.mjs`: rechecks the resort's bulletin every 5 minutes
+  during ski hours and writes it to the `ski-status` branch. Stops by itself after `LAST_DAY`.
+- `ski/fetch-map.mjs`, `ski/build-map.mjs`, `ski/make-tiles.py`: rebuild the trail lines and background.
+- Trails and lifts © OpenStreetMap contributors (ODbL). Background © IGN (open licence).
+- Nothing personal belongs in this folder: positions and names stay out of the repository.

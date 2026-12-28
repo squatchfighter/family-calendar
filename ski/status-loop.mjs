@@ -6,7 +6,7 @@ import { parseBulletin } from './parse-bulletin.mjs';
 import { fileURLToPath } from 'node:url';
 
 const URL_ = 'https://bulletin.lumiplan.pro/displayAll.php?lang=fr&region=alpes&pays=france&station=grand-massif';
-const LAST_DAY = '2027-01-10';            // stops by itself after this date
+const LAST_DAY = '2027-01-03';            // stops by itself after this date
 const OPEN = 7 * 60 + 40, CLOSE = 17 * 60 + 40; // Paris time, minutes after midnight
 const EVERY = 5 * 60e3, MAX_RUN = 5.4 * 3600e3;
 const dir = process.argv[2] || 'status-branch';

@@ -42,7 +42,7 @@
 
   // ---------- map ----------
   const RESORT = L.latLngBounds([45.982, 6.636], [46.086, 6.745]);
-  const map = L.map('map', { zoomControl: false, attributionControl: false, minZoom: 11, maxZoom: 17.5, zoomSnap: 0.25, zoomDelta: 0.5, maxBounds: [[45.95, 6.58], [46.13, 6.84]], maxBoundsViscosity: 0.7, renderer: L.canvas({ padding: 0.4, tolerance: 13 }), tap: false });
+  const map = L.map('map', { zoomControl: false, attributionControl: false, minZoom: 10.5, maxZoom: 17.5, zoomSnap: 0.25, zoomDelta: 0.5, maxBounds: [[45.86, 6.5], [46.19, 6.92]], maxBoundsViscosity: 0.7, renderer: L.canvas({ padding: 0.4, tolerance: 13 }), tap: false });
   L.control.attribution({ prefix: false, position: 'topright' }).addAttribution('Trails © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Map © IGN').addTo(map);
   const Bg = L.TileLayer.extend({ getTileUrl(c) { const z = this._getZoomForUrl(), k = `${z}/${c.x}_${c.y}.webp`; return tiles.has(k) ? 'tiles/' + k : 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; } });
   const bg = { tileSize: 512, zoomOffset: -1, keepBuffer: 3, updateWhenZooming: false };
@@ -78,11 +78,11 @@
   }
   const widths = () => { const z = map.getZoom(), w = z < 12.5 ? 3 : z < 13.5 ? 3.8 : z < 14.5 ? 4.8 : z < 15.5 ? 6.2 : 7.5; for (const l of lines) l.setStyle({ weight: Math.max(1.6, l._w * w + (l._w > 1.5 ? 0.4 : 0)) }); };
 
-  const mid = c => c[c.length >> 1];
+  let boxes = [];
   function names() {
-    G.names.clearLayers();
-    const z = map.getZoom(); if (z < 14) return;
-    const b = map.getBounds(), boxes = [];
+    G.names.clearLayers(); boxes = [];
+    const z = map.getZoom(); if (z < 13.5) return;
+    const b = map.getBounds();
     const place = (c, text, cls) => {
       const inside = c.filter(p => b.contains([p[0], p[1]])); if (!inside.length) return false;
       for (const f of [0.5, 0.3, 0.7]) {
@@ -96,8 +96,8 @@
     };
     const seen = new Set();
     for (const m of G.pins.getLayers()) { const q = map.latLngToContainerPoint(m.getLatLng()); boxes.push([q.x - 60, q.y - 46, q.x + 60, q.y + 4]); }
-    for (const l of [...map0.lifts].sort((a, c) => c.L - a.L)) { if (l.t === 'magic_carpet' || (z < 15 && l.L < 700)) continue; const o = R.stateOf(l.k, idx) === 'o'; if (!l.k.length) continue; place(l.c, l.n, o ? 'L' : 'off'); }
-    for (const w of [...map0.ways].sort((a, c) => c.L - a.L)) { if (!w.n || !w.k.length || seen.has(w.n + w.d)) continue; const s = wState(w); if (z < 15 && (w.L < 600 || !/[op]/.test(s))) continue; if (place(w.c, w.n, /[op]/.test(s) ? w.d : 'off')) seen.add(w.n + w.d); }
+    for (const l of [...map0.lifts].sort((a, c) => c.L - a.L)) { if (l.t === 'magic_carpet' || (z < 15 && l.L < (z < 14.25 ? 1200 : 600))) continue; const o = R.stateOf(l.k, idx) === 'o'; if (!l.k.length) continue; place(l.c, l.n, o ? 'L' : 'off'); }
+    for (const w of [...map0.ways].sort((a, c) => c.L - a.L)) { if (!w.n || !w.k.length || seen.has(w.n + w.d)) continue; const s = wState(w); if (z < 15 && (w.L < (z < 14.25 ? 900 : 450) || !/[op]/.test(s))) continue; if (place(w.c, w.n, /[op]/.test(s) ? w.d : 'off')) seen.add(w.n + w.d); }
   }
   const ICON = {
     food: '<svg viewBox="0 0 24 24"><path fill="#8a4b00" d="M7 2v8a3 3 0 0 0 2 2.8V22h2V12.8A3 3 0 0 0 13 10V2h-1.5v7H10.800V2H9.200v7H8.500V2zM15 2v20h2v-8h2V7c0-3-1.5-5-4-5z"/></svg>',
@@ -106,8 +106,10 @@
   function pois() {
     G.poi.clearLayers(); const z = map.getZoom(); if (z < 14.5) return;
     const b = map.getBounds().pad(0.2);
-    for (const p of map0.places) if (b.contains(p.p) && (p.t !== 'wc' || z >= 15.25)) L.marker(p.p, { icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="poi">${ICON[p.t]}</div>` }) }).on('click', () => show('place', p)).addTo(G.poi);
+    for (const p of [...map0.places].sort((a, c) => (a.t === 'aid' ? 0 : a.t === 'food' ? 1 : 2) - (c.t === 'aid' ? 0 : c.t === 'food' ? 1 : 2))) if (b.contains(p.p) && (p.t !== 'wc' || z >= 15.25) && free(p.p)) L.marker(p.p, { icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="poi">${ICON[p.t]}</div>` }) }).on('click', () => show('place', p)).addTo(G.poi);
   }
+  // Icons give way to trail names and to each other.
+  function free(p) { const q = map.latLngToContainerPoint(p), r = [q.x - 13, q.y - 13, q.x + 13, q.y + 13]; if (boxes.some(o => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1])) return false; boxes.push(r); return true; }
   function pin(p, text, sub, cls, tap) { const m = L.marker(p, { zIndexOffset: 500, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="pin ${cls || ''}"><b>${esc(text)}${sub ? `<small>${esc(sub)}</small>` : ''}</b></div>` }) }).addTo(G.pins); if (tap) m.on('click', tap); }
   function pins() {
     G.pins.clearLayers();
@@ -141,7 +143,7 @@
         if (!S || got.read_at >= S.read_at) { S = got; store.set('status', JSON.stringify(S)); }
         idx = R.index(S);
         if (before !== JSON.stringify([S.lifts, S.trails])) { draw(); pins(); turnBack = null; }
-        if (routing) reroute(true); else if (panel) render();
+        if (routing) reroute(true); else render();
       }
     } finally { busy = false; }
     head();
@@ -158,7 +160,7 @@
     else if (g && g.state !== 'O') { cls = 'bad'; line = 'Gondola closed'; }
     else if (g && today && t.m >= R.mins(g.from) && t.m <= R.mins(g.to)) line = `Gondola open until ${g.to}`;
     else if (g && today && t.m < R.mins(g.from)) line = `Gondola opens ${g.from}`;
-    else line = 'Gondola done for today';
+    else { line = 'Gondola done for today'; cls = ''; }
     if (S && stale && !night(t)) cls = 'old';
     p.className = 'pill ' + cls;
     p.querySelector('span').innerHTML = `<b>${esc(line)}</b>${S ? 'Status checked ' + esc(ago(a)) : 'It keeps trying'}`;
@@ -206,16 +208,16 @@
     if (routing && plan && plan.ok) return L.latLngBounds(plan.line.map(p => [p[0], p[1]])).extend(me.p);
     if (me.place === 'valley') { const b = L.latLngBounds([me.p, BASE, ST.pont]); if (home) b.extend(home); return b; }
     // On the slopes: far enough to show the nearest open lift, wider when moving fast or when GPS is vague.
-    const d = map0.lifts.filter(l => l.t !== 'magic_carpet' && R.stateOf(l.k, idx) === 'o').map(l => R.dist(l.c[0], me.p)).sort((a, b) => a - b)[0] || 600;
-    const r = Math.max(380, Math.min(1300, d * 1.2), me.acc * 2.5, me.v * 45);
+    const d = map0.lifts.filter(l => l.t !== 'magic_carpet' && R.stateOf(l.k, idx) === 'o').map(l => Math.min(R.dist(l.c[0], me.p), R.dist(l.c.at(-1), me.p))).sort((a, b) => a - b)[0] || 600;
+    const r = Math.max(340, Math.min(850, d * 1.15), Math.min(2500, me.acc * 2.5), Math.min(1200, me.v * 45));
     return L.latLng(me.p).toBounds(r * 2);
   }
   function frame(now) {
     const b = focus(), sheet = innerWidth >= 700 ? 0 : $('#sheet').offsetHeight;
-    const o = { paddingTopLeft: [22, 84], paddingBottomRight: [22, sheet + 18], maxZoom: 16.25 };
+    const side = me && me.place === 'valley' ? 70 : 22, o = { paddingTopLeft: [side, 130], paddingBottomRight: [side, sheet + 18], maxZoom: 16.25 };
     const z = map._getBoundsCenterZoom(L.latLngBounds(b), o);
     const zoom = Math.abs(z.zoom - map.getZoom()) > (now ? 0.1 : 0.6) ? z.zoom : map.getZoom();
-    const q = zoom === z.zoom ? z.center : map.unproject(map.project(L.latLngBounds(b).getCenter(), zoom).add([0, (sheet + 18 - 84) / 2]), zoom);
+    const q = zoom === z.zoom ? z.center : map.unproject(map.project(L.latLngBounds(b).getCenter(), zoom).add([0, (sheet + 18 - 130) / 2]), zoom);
     lastFit = Date.now();
     map.flyTo(q, zoom, { duration: now ? 0.7 : 0.5, animate: !matchMedia('(prefers-reduced-motion: reduce)').matches });
   }
@@ -223,22 +225,27 @@
   map.on('dragstart', unfollow);
   map.getContainer().addEventListener('touchstart', e => { if (e.touches.length > 1) unfollow(); }, { passive: true });
   map.getContainer().addEventListener('wheel', unfollow, { passive: true });
-  function buttons() { const b = $('#me'); b.classList.toggle('on', !!me && follow); b.classList.toggle('paused', !me || !follow); b.querySelector('b').textContent = me ? 'Follow me' : 'Where am I?'; $('#go').textContent = routing ? 'Stop the directions' : 'Back to the gondola'; $('#go').classList.toggle('end', routing); for (const x of document.querySelectorAll('#bar [data-p]')) x.classList.toggle('sel', panel === x.dataset.p); }
+  function buttons() { const b = $('#me'); b.classList.toggle('on', !!me && follow); b.classList.toggle('paused', !me || !follow); b.querySelector('b').textContent = me ? 'Follow me' : 'Where am I?'; $('#go').textContent = routing ? 'Stop the directions' : 'Back to the gondola'; $('#go').classList.toggle('end', routing); $('#sheet').classList.toggle('routing', routing && !panel); for (const x of document.querySelectorAll('#bar [data-p]')) x.classList.toggle('sel', panel === x.dataset.p); }
   $('#me').onclick = () => { follow = true; if (watch == null || denied || !me) locate(true); if (me) { if (panel && !routing) close(); frame(true); } buttons(); };
   $('#all').onclick = () => { unfollow(); const s = innerWidth >= 700 ? 0 : $('#sheet').offsetHeight; map.flyToBounds(RESORT, { paddingTopLeft: [6, 70], paddingBottomRight: [6, s], duration: 0.7 }); };
 
   // ---------- way back ----------
   let routing = false, plan = null, planAt = 0, planFrom = null, max = +(store.get('max') || 2), turnBack = null;
-  function solve(minutes, m) { return R.route(map0, net, { from: me.p, idx, goal: GME, minutes, max: m }); }
+  // Our gondola, or Vercland's next to it when the resort lists ours as closed.
+  const isOpen = i => R.stateOf(map0.lifts[i].k, idx) === 'o';
+  const goal = () => isOpen(GME) ? GME : isOpen(VER) ? VER : -1;
+  function solve(minutes, m, any) { const g = goal(); return g < 0 ? { ok: false, why: S ? 'gondola' : 'nostatus' } : R.route(map0, net, { from: me.p, idx, goal: g, minutes, max: m, ignoreHours: any }); }
   function reroute(force) {
     if (!me) return;
     if (!force && planFrom && Date.now() - planAt < 25e3 && R.dist(planFrom, me.p) < 30) return;
     planAt = Date.now(); planFrom = me.p; plan = null;
     const m = paris().m, asked = max;
     if (me.place === 'slopes') {
-      let p = null; for (let x = max; x <= 4; x++) { p = solve(m, x); if (p.ok || p.why === 'far') { p.used = x; break; } }
-      p.asked = asked; plan = p;
-      if (!p.ok) { const free = R.route(map0, net, { from: me.p, idx, goal: GME, minutes: m, max: 4, ignoreHours: true }); if (free.ok) p.why = 'late'; }
+      let p = null; for (let x = max; x <= 4; x++) { p = solve(m, x); if (p.ok || /^(far|gondola|nostatus)$/.test(p.why)) { p.used = x; break; } }
+      p.asked = asked; p.goal = goal(); plan = p;
+      const g = p.goal >= 0 && info(map0.lifts[p.goal].k);
+      if (p.ok && g && m + p.minutes > R.mins(g.to)) plan = { ok: false, why: 'late' };
+      else if (!p.ok && p.why === 'none' && solve(m, 4, true).ok) p.why = 'late';
     } else plan = { ok: false, why: me.place };
     G.route.clearLayers();
     if (plan.ok) {
@@ -254,7 +261,7 @@
     const t = paris().m;
     if (turnBack && Date.now() - turnBack.t < 150e3 && R.dist(turnBack.p, me.p) < 250) return turnBack.v;
     let v = null;
-    if (age() < 45 && solve(t, 4).ok) { let lo = t, hi = 17 * 60; while (hi - lo > 4) { const q = (lo + hi) >> 1; solve(q, 4).ok ? lo = q : hi = q; } const g = info(map0.lifts[GME].k); const r = solve(lo, 4); let x = lo; if (g && r.ok) x = Math.min(lo, R.mins(g.to) - r.minutes); v = Math.floor((x - 15) / 5) * 5; }
+    if (age() < 45 && solve(t, 4).ok) { let lo = t, hi = 17 * 60; while (hi - lo > 4) { const q = (lo + hi) >> 1; solve(q, 4).ok ? lo = q : hi = q; } const g = info(map0.lifts[goal()].k); const r = solve(lo, 4); let x = lo; if (g && r.ok) x = Math.min(lo, R.mins(g.to) - r.minutes); v = Math.floor((x - 15) / 5) * 5; }
     turnBack = { t: Date.now(), p: me.p, v }; return v;
   }
   $('#go').onclick = () => {
@@ -287,7 +294,7 @@
   }
   function facts() {
     const t = paris(), g = info(map0.lifts[GME].k), last = busOK(t) ? hm(buses(t).at(-1).dep) : '?', v = latest();
-    return `<div class="facts"><div>Last gondola<b>${g && g.state === 'O' ? g.to : 'Closed'}</b></div><div>Last bus<b>${last}</b></div>${v ? `<div>Head back by<b class="${v <= t.m ? 'bad' : ''}">${v <= t.m ? 'Now' : hm(v)}</b></div>` : ''}</div>`;
+    return `<div class="facts"><div>Last gondola<b>${!g ? '?' : g.state !== 'O' ? 'Closed' : t.m > R.mins(g.to) ? 'Done today' : g.to}</b></div><div>Last bus<b>${last}</b></div>${v ? `<div>Head back by<b class="${v <= t.m ? 'bad' : ''}">${v <= t.m ? 'Now' : hm(v)}</b></div>` : ''}</div>`;
   }
   const HTML = {
     home() {
@@ -302,13 +309,13 @@
     route() {
       if (!me) return `<h2>Finding you…</h2><p>Allow location when your phone asks.</p>`;
       if (!plan) return '<h2>Working out the way back…</h2>';
-      const t = paris(), g = info(map0.lifts[GME].k), old = age() > 30, seg = `<div class="seg" role="group" aria-label="Hardest trail">${[[1, 'V', 'Green'], [2, 'B', 'Blue'], [3, 'R', 'Red'], [4, 'N', 'Black']].map(([v, c, n]) => `<button data-max="${v}" class="${max === v ? 'sel' : ''}"><i class="dot ${c}"></i>${n}</button>`).join('')}</div><p class="mute">Hardest trail you’ll ski</p>`;
+      const t = paris(), g = plan.goal >= 0 && info(map0.lifts[plan.goal].k), ver = plan.goal === VER, old = age() > 30, seg = `<div class="seg" role="group" aria-label="Hardest trail">${[[1, 'V', 'Green'], [2, 'B', 'Blue'], [3, 'R', 'Red'], [4, 'N', 'Black']].map(([v, c, n]) => `<button data-max="${v}" class="${max === v ? 'sel' : ''}"><i class="dot ${c}"></i>${n}</button>`).join('')}</div><p class="mute">Hardest trail you’ll ski</p>`;
       const safe = `<div class="safe">Signs, closed ropes and ski patrol come first. In an emergency call <a href="tel:112">112</a>.</div>`;
       if (!plan.ok) {
         if (plan.why === 'valley') return `<h2>You’re already down</h2><p>The gondola base is ${m2(R.dist(me.p, BASE))} away in a straight line.</p>${busBox(t)}`;
         if (plan.why === 'away') return `<h2>You’re outside the ski area</h2><p>Directions start once you’re on the slopes.</p>`;
-        const head = plan.why === 'late' ? 'The lifts you need close too soon' : plan.why === 'far' ? 'You’re away from the marked trails' : 'No open way back found';
-        const txt = plan.why === 'late' ? 'By this map, you can’t reach your gondola on lifts before they stop. Ask lift staff or ski patrol now, or ski down to the nearest village and take a taxi.' : plan.why === 'far' ? 'Go back to a marked trail if it’s safe, and this will try again.' : 'No route using only open lifts and trails reaches your gondola from here. Ask lift staff or ski patrol for the way.';
+        const head = plan.why === 'gondola' ? 'The gondolas down are listed as closed' : plan.why === 'nostatus' ? 'No lift status yet' : plan.why === 'late' ? 'The lifts you need close too soon' : plan.why === 'far' ? 'You’re away from the marked trails' : 'No open way back found';
+        const txt = plan.why === 'gondola' ? 'The resort lists both the Grand Massif Express and Vercland as closed. Ask lift staff or ski patrol how to get down.' : plan.why === 'nostatus' ? 'Directions need the resort’s status, and this phone hasn’t reached it. It keeps trying.' : plan.why === 'late' ? 'By this map, you can’t reach your gondola on lifts before they stop. Ask lift staff or ski patrol now, or ski down to the nearest village and take a taxi.' : plan.why === 'far' ? 'Go back to a marked trail if it’s safe, and this will try again.' : 'No route using only open lifts and trails reaches your gondola from here. Ask lift staff or ski patrol for the way.';
         return `<h2 class="bad">${head}</h2><p>${txt}</p>${seg}${safe}`;
       }
       const arrive = t.m + plan.minutes, gTo = g && R.mins(g.to), HARD = ['', 'green', 'blue', 'red', 'black'][Math.min(4, plan.hardest)] || 'green';
@@ -318,9 +325,9 @@
         return `<li><i class="dot walk"></i><div><strong>Walk or glide ${m2(s.L)}</strong></div></li>`;
       }).join('');
       const nb = busOK(t) && buses(t).find(b => b.dep >= arrive + 18);
-      return `<h2>About ${Math.max(5, Math.round(plan.minutes / 5) * 5)} minutes to the gondola</h2><p>Hardest trail: ${HARD}. ${gTo && arrive > gTo - 15 ? `<b class="bad">Go now, the last ride down is ${g.to}.</b>` : `You’d get there around ${hm(Math.round(arrive / 5) * 5)}.`}</p>
+      return `<h2>About ${Math.max(5, Math.round(plan.minutes / 5) * 5)} min to the gondola</h2>${ver ? '<p class="warnt"><b>Your gondola is listed as closed, so this goes to the Vercland gondola beside it.</b></p>' : ''}<p>Hardest trail: ${HARD}. ${gTo && arrive > gTo - 15 ? `<b class="bad">Go now, the last ride down is ${g.to}.</b>` : `You’d get there around ${hm(Math.round(arrive / 5) * 5)}.`}</p>
         ${plan.used > plan.asked ? `<p class="warnt"><b>Nothing open stays on ${['', 'green', 'blue', 'red'][plan.asked]} or easier, so this way includes a harder trail.</b></p>` : ''}${old ? `<p class="warnt"><b>Based on status from ${when()}. Check the boards.</b></p>` : ''}
-        <ul>${li}<li><i class="dot gondola"></i><div><strong>Ride the gondola down</strong><span>Grand Massif Express, last ride ${g ? g.to : '?'}</span></div></li><li><i class="dot bus"></i><div><strong>${nb ? `Bus home at ${hm(nb.dep)}` : 'No bus after that today'}</strong><span>${nb ? `Blue Line, Pont de Clévieux ${hm(nb.dep + 7)}` : 'You’d walk or call a taxi'}</span></div></li></ul>${seg}${safe}<p class="mute">Times are estimates, with 4 minutes in line at each lift.</p>`;
+        <ul>${li}<li><i class="dot gondola"></i><div><strong>Ride the gondola down</strong><span>${ver ? 'Vercland' : 'Grand Massif Express'}, last ride ${g ? g.to : '?'}</span></div></li><li><i class="dot bus"></i><div><strong>${nb ? `Bus home at ${hm(nb.dep)}` : 'No bus after that today'}</strong><span>${ver ? 'From the gondola base. The Blue Line also stops at Vercland' : nb ? `Blue Line, Pont de Clévieux ${hm(nb.dep + 7)}` : 'You’d walk or call a taxi'}</span></div></li></ul>${seg}${safe}<p class="mute">Times are estimates, with 4 minutes in line at each lift.</p>`;
     },
     open() {
       if (!S) return X + '<h2>No status yet</h2><p>This phone hasn’t reached the resort’s status. It tries again by itself when there’s signal.</p>';
@@ -366,6 +373,8 @@
     if (q('[data-home]')) { home = [+me.p[0].toFixed(5), +me.p[1].toFixed(5)]; store.set('home', home.join(',')); history.replaceState(null, '', '#home=' + home.join(',')); pins(); return render(); }
     if (q('[data-share]')) { const url = location.origin + location.pathname + (home ? '#home=' + home.join(',') : ''); try { if (navigator.share) await navigator.share({ title: 'Our ski map', url }); else { await navigator.clipboard.writeText(url); e.target.textContent = 'Link copied'; } } catch { } }
   });
+
+  new ResizeObserver(() => document.documentElement.style.setProperty('--sheet', (innerWidth >= 700 ? 0 : $('#sheet').offsetHeight) + 'px')).observe($('#sheet'));
 
   // ---------- go ----------
   draw(); pins(); head(); render(); refresh();

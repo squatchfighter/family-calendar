@@ -8,9 +8,9 @@ def merc(lat, lon):  # 0..1 world coordinates
     return (lon + 180) / 360, (1 - math.log(math.tan(math.pi / 4 + math.radians(lat) / 2)) / math.pi) / 2
 def snow(im):
     grey = im.convert('L').convert('RGB')
-    im = Image.blend(im, grey, 0.62)
+    im = Image.blend(im, grey, 0.7)
     im = ImageChops.multiply(im, Image.new('RGB', im.size, (240, 246, 255)))
-    return Image.blend(im, Image.new('RGB', im.size, (250, 252, 255)), 0.22)
+    return Image.blend(im, Image.new('RGB', im.size, (252, 254, 255)), 0.45)
 names, total = [], 0
 for name, zooms in (('plan', (11, 12, 13, 14)), ('detail', (15,))):   # zooms for 512 px tiles
     im = snow(Image.open(f'{raw}/{name}.jpg').convert('RGB'))

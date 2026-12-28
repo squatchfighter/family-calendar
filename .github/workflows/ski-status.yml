@@ -6,7 +6,7 @@ on:
   schedule:
     - cron: "11,41 0-15 * * *"
   push:
-    branches: [ski-map]
+    branches: [main]
     paths: ['ski/status-loop.mjs', 'ski/parse-bulletin.mjs', '.github/workflows/ski-status.yml']
   workflow_dispatch:
 permissions:
@@ -37,4 +37,4 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           # Only while there is still ski time today (Paris).
-          h=$(TZ=Europe/Paris date +%H); [ "$h" -lt 17 ] && [ "$(date +%F)" \< "2027-01-11" ] && gh workflow run ski-status.yml --repo "${{ github.repository }}" --ref main || true
+          h=$(TZ=Europe/Paris date +%H); [ "$h" -lt 17 ] && [ "$(date +%F)" \< "2027-01-04" ] && gh workflow run ski-status.yml --repo "${{ github.repository }}" --ref main || true
