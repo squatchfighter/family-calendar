@@ -114,3 +114,12 @@ h2+p{padding-right:44px}
 .gb{display:flex;gap:8px;margin-top:12px;position:sticky;bottom:0;background:var(--bg)}.gb button{flex:1 1 auto;min-height:50px;border-radius:12px;background:var(--soft);font-weight:700;font-size:16px;padding:0 6px}.gb .end{background:var(--navy);color:#fff;flex:0 0 78px}
 
 .loop{flex-direction:column;min-height:58px;font-size:18px;margin:0 0 12px;line-height:1.2}.loop small{font-size:14px}
+
+/* the menu can be swiped away */
+html,body{overscroll-behavior:none}#body{overscroll-behavior:contain;padding-top:2px!important}
+#sheet{transition:transform .18s ease-out}
+#grip{flex:none;width:100%;height:30px;display:grid;place-items:center;touch-action:none}#grip i{width:56px;height:6px;border-radius:3px;background:#a9b5c6}
+#slim{flex:none;display:flex;align-items:center;gap:11px;width:100%;min-height:52px;padding:0 18px 12px;text-align:left;font-size:21px;touch-action:none;white-space:nowrap;overflow:hidden}
+#slim b{font-weight:800;overflow:hidden;text-overflow:ellipsis}#slim span{font-size:17px;font-weight:600;color:var(--mute);flex:none}#slim .dot{width:26px;height:26px}#slim .dot.lift,#slim .dot.gondola{border-radius:7px}
+.tuck #body,.tuck #bar{display:none!important}
+.x{top:30px}

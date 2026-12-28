@@ -503,7 +503,7 @@
   }
   const runList = g => `<h2>To ${esc(g.lift.n)}</h2><ul>${stepList(g.steps)}<li><i class="dot lift"></i><div><strong>Ride ${esc(g.lift.n)}</strong></div></li></ul><div class="safe">Signs, closed ropes and ski patrol come first.</div>`;
   const goBar = g => `<div class="gb">${g.steps.length || g.back ? `<button data-full>${full ? 'Hide steps' : 'All steps'}</button>` : ''}${g.back || mode === 'view' ? '' : '<button data-gondola>To the gondola</button>'}<button data-end class="end">End</button></div>`;
-  function openTo(p, a) { if (routing) stopBack(); panel = p; arg = a; pickT = null; full = false; run = null; runTo = null; drawTo(); render(); $('#body').scrollTop = 0; follow = true; buttons(); frame(true); }
+  function openTo(p, a) { setTuck(false); if (routing) stopBack(); panel = p; arg = a; pickT = null; full = false; run = null; runTo = null; drawTo(); render(); $('#body').scrollTop = 0; follow = true; buttons(); frame(true); }
   function drawTo() {
     if (routing) return; G.route.clearLayers(); if (!isTo() || !S) { names(); pois(); return; }
     if (panel === 'to') pickT = (nearby()?.list || []).find(v => v.key === arg) || pickT;
@@ -533,7 +533,7 @@
 
   // ---------- panels ----------
   let panel = null, arg = null;
-  function show(p, a) { if (p === 'share' && panel !== 'share') { draft.msg = p === panel ? draft.msg : draft.msg; draft.edit = false; draft.name = P.name; draft.pick = P.emoji; loadEmojis(); } if (panel === p && a === arg && a == null) return close(); panel = p; arg = a; render(); $('#body').scrollTop = 0; if (p === 'trail' || p === 'lift') { unfollow(); const c = (p === 'trail' ? map0.ways : map0.lifts)[a].c; const b = L.latLngBounds(ll(c)); if (!map.getBounds().contains(b.getCenter()) || map.getZoom() < 13.5) map.flyToBounds(b, { paddingTopLeft: [30, 90], paddingBottomRight: [30, $('#sheet').offsetHeight + 20], maxZoom: 15.5, duration: 0.6 }); } }
+  function show(p, a) { setTuck(false); if (p === 'share' && panel !== 'share') { draft.msg = p === panel ? draft.msg : draft.msg; draft.edit = false; draft.name = P.name; draft.pick = P.emoji; loadEmojis(); } if (panel === p && a === arg && a == null) return close(); panel = p; arg = a; render(); $('#body').scrollTop = 0; if (p === 'trail' || p === 'lift') { unfollow(); const c = (p === 'trail' ? map0.ways : map0.lifts)[a].c; const b = L.latLngBounds(ll(c)); if (!map.getBounds().contains(b.getCenter()) || map.getZoom() < 13.5) map.flyToBounds(b, { paddingTopLeft: [30, 90], paddingBottomRight: [30, $('#sheet').offsetHeight + 20], maxZoom: 15.5, duration: 0.6 }); } }
   function close() { const was = panel; panel = null; const w = was === 'to' || was === 'col'; if (w) { drawTo(); pickT = null; colKey = null; run = null; runTo = null; } render(); if (w && me && follow) frame(true); }
   document.querySelectorAll('#bar [data-p]').forEach(b => b.onclick = () => show(b.dataset.p));
   const X = '<button class="x" data-x aria-label="Close">✕</button>';
@@ -637,9 +637,41 @@
     lift(i) { const l = map0.lifts[i], s = R.stateOf(l.k, idx); return X + `<h2>${esc(l.n)}</h2><p>${LK[l.t]}, ${m2(l.L)}, up to ${Math.round(l.c.at(-1)[2] / 10) * 10} m ${tag(s)}</p><p>${esc(liftLine(l))}</p>`; },
     place(p) { return X + `<h2>${esc(p.n || { wc: 'Toilets', aid: 'Ski patrol post', food: 'Food' }[p.t])}</h2><p>${{ food: 'Restaurant or bar. Check that it’s open.', wc: 'Public toilets', aid: 'First aid. In an emergency call 112.' }[p.t]}${me && inArea() ? ` ${m2(R.dist(me.p, p.p))} from you in a straight line.` : ''}</p>`; },
   };
+  // ---------- hiding the menu ----------
+  let tuck = false;
+  function paintSlim(g) {
+    const el = $('#slim'); let h = '<b>Show the menu</b>';
+    if (g) { const d = document.createElement('div'); d.innerHTML = goCard(g); const i = d.querySelector('.dot'), a = d.querySelector('.step strong').textContent, c = d.querySelector('.step span').textContent; h = `${i.outerHTML}<b>${esc(a)}</b><span>${esc(c)}</span>`; }
+    if (el._h !== h) { el.innerHTML = h; el._h = h; }
+  }
+  function setTuck(v) {
+    if (tuck === v) return; tuck = v; document.body.classList.toggle('tuck', v); $('#slim').hidden = !v;
+    $('#grip').setAttribute('aria-label', v ? 'Show the menu' : 'Hide the menu'); $('#grip').setAttribute('aria-expanded', String(!v));
+    if (follow && (me || nav())) frame(true);
+  }
+  $('#grip').onclick = () => setTuck(!tuck); $('#slim').onclick = () => setTuck(false);
+  {
+    const sh = $('#sheet'); let y0 = 0, x0 = 0, t0 = 0, dy = 0, how = null; // how: null undecided, 'us' moving the panel, 'page' leave it to the page
+    sh.addEventListener('touchstart', e => { how = e.touches.length > 1 || e.target.tagName === 'INPUT' ? 'page' : null; y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = Date.now(); dy = 0; }, { passive: true });
+    sh.addEventListener('touchmove', e => {
+      if (how === 'page') return; const y = e.touches[0].clientY - y0, x = e.touches[0].clientX - x0;
+      if (!how) {
+        if (Math.hypot(x, y) < 4) return;
+        const list = !tuck && $('#body').contains(e.target) && ($('#body').scrollTop > 0 || y < 0); // a list that can still scroll keeps the finger
+        how = Math.abs(y) <= Math.abs(x) || list || (tuck ? y > 0 : y < 0) ? 'page' : 'us'; if (how === 'page') { if (!list && e.cancelable) e.preventDefault(); return; }
+      }
+      if (e.cancelable) e.preventDefault(); dy = y; sh.style.transition = 'none'; sh.style.transform = `translateY(${tuck ? Math.max(-40, y / 2) : Math.max(0, y)}px)`;
+    }, { passive: false });
+    const end = () => {
+      if (how !== 'us') return; how = null; const fast = Math.abs(dy) / Math.max(1, Date.now() - t0) > 0.45 && Math.abs(dy) > 24;
+      sh.style.transition = ''; sh.style.transform = ''; if (!tuck && (dy > 70 || fast)) setTuck(true); else if (tuck && (dy < -22 || fast)) setTuck(false);
+    };
+    sh.addEventListener('touchend', end); sh.addEventListener('touchcancel', () => { how = null; sh.style.transition = ''; sh.style.transform = ''; });
+  }
   function render() {
     const b = $('#body'), y = b.scrollTop, g = nav(), html = g && !(routing && panel) ? (full ? (g.back ? HTML.route() : g.run ? runList(g) : HTML[panel](arg)).replace(X, '') : goCard(g)) + goBar(g) : panel ? HTML[panel](arg) : routing ? HTML.route() : HTML.home();
     if (b._h !== html) { b.innerHTML = html; b._h = html; b.scrollTop = y; }
+    paintSlim(g);
     if (panel === 'share' && !starting) paintForm();
     buttons();
   }
@@ -684,7 +716,7 @@
   setInterval(() => { if (!document.hidden) refresh(); }, 20e3);
   setInterval(() => { if (document.hidden) return; head(); if (me) paintMe(); if (!panel || panel === 'bus') render(); }, 30e3);
   // A newer version of this page loads by itself when someone comes back to it, never in the middle of something.
-  const APP = '8'; let newer = false;
+  const APP = '9'; let newer = false;
   const fresh = async () => { try { const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim(); newer = /^\d+$/.test(v) && +v > +APP && sessionStorage.getItem('ski.tried') !== v; if (newer) { newer = v; navigator.serviceWorker?.getRegistration().then(g => g && g.update()).catch(() => { }); } } catch { } };
   const swap = async () => { await fresh(); if (!newer || routing || starting || panel || document.hidden) return; try { sessionStorage.setItem('ski.tried', newer); } catch { return; } location.reload(); };
   const wake = () => { if (document.hidden) { if (Date.now() - P.sent > 8e3) beat(true, true); return; } refresh(); look(); swap(); if (watch != null) locate(false); };
