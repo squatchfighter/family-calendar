@@ -1,5 +1,6 @@
 /* Family ski map. Lift and trail status comes from the resort's bulletin (see /ski in the repository).
-   A phone's location stays on that phone: nothing on this page sends it anywhere. */
+   A phone's location stays on that phone, unless someone opened the private family link and chose to share.
+   Then name and position are encrypted here before they go to the family's own small service. */
 (async function () {
   'use strict';
   const $ = s => document.querySelector(s), R = SkiRouter;
@@ -40,9 +41,31 @@
   };
   readHome();
 
+  // ---------- private family link ----------
+  const SVC = 'https://ski-family.jointfires.workers.dev';
+  const KEY = /(?:^#|&)(fam|view)=([\w-]{32})\.([\w-]{22})/;
+  let mode = null, token = null, secret = null; // 'fam' may share, 'view' may only look
+  {
+    const m = KEY.exec(location.hash) || KEY.exec('#fam=' + store.get('fam')) || KEY.exec('#view=' + store.get('view'));
+    if (m) { mode = m[1]; token = m[2]; secret = m[3]; store.set(mode, m[2] + '.' + m[3]); }
+  }
+  const b64 = u => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), un64 = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const aes = mode && crypto.subtle ? crypto.subtle.importKey('raw', un64(secret), 'AES-GCM', false, ['encrypt', 'decrypt']) : null;
+  const seal = async o => { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aes, new TextEncoder().encode(JSON.stringify(o)))), u = new Uint8Array(12 + c.length); u.set(iv); u.set(c, 12); return b64(u); };
+  const unseal = async t => { const u = un64(t); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12) }, await aes, u.slice(12)))); };
+  const svc = async (path, body, keep) => { const q = await fetch(SVC + path, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body), keepalive: !!keep, cache: 'no-store', signal: AbortSignal.timeout?.(12e3) }); return { status: q.status, ...(await q.json().catch(() => ({}))) }; };
+  let pid = store.get('pid'); if (mode === 'fam' && !pid) { pid = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join(''); store.set('pid', pid); }
+  const P = { on: mode === 'fam' && store.get('share') === '1', name: store.get('name') || '', emoji: store.get('emoji') || '', code: store.get('code') || '', sent: 0, at: null, bad: false };
+  let people = [], peopleOK = null, skew = 0;
+  // Who holds the view-only link, in the family's own words. It travels in the link, never in this site.
+  let viewers = null; try { viewers = decodeURIComponent((/&for=([^&]+)/.exec(location.hash) || [])[1] || '').slice(0, 40) || store.get('for'); } catch { } if (viewers) store.set('for', viewers);
+  let starting = mode === 'fam' && !P.on && !store.get('started');
+  const EMOJI = [...'🦊🐻🐼🐯🦁🐸🐵🐧🦄🐙🦖🦈🐺🦅🦉🐶🐱🐰🐨🦝🐲🦋🐝🦔🚀⚡🔥⭐⛄🏂🍕🍩🌮🧀🥐🍫🎸👑🤠😎🥷👻🤖👽'];
+  const privateHash = () => '#' + [home && 'home=' + home.join(','), mode === 'fam' && `fam=${token}.${secret}`, mode === 'fam' && viewers && 'for=' + encodeURIComponent(viewers)].filter(Boolean).join('&');
+
   // ---------- map ----------
   const RESORT = L.latLngBounds([45.982, 6.636], [46.086, 6.745]);
-  const map = L.map('map', { zoomControl: false, attributionControl: false, minZoom: 10.5, maxZoom: 17.5, zoomSnap: 0.25, zoomDelta: 0.5, maxBounds: [[45.86, 6.5], [46.19, 6.92]], maxBoundsViscosity: 0.7, renderer: L.canvas({ padding: 0.4, tolerance: 13 }), tap: false });
+  const map = L.map('map', { zoomControl: false, attributionControl: false, minZoom: 9.5, maxZoom: 17.5, zoomSnap: 0.25, zoomDelta: 0.5, maxBounds: [[45.86, 6.5], [46.19, 6.92]], maxBoundsViscosity: 0.7, renderer: L.canvas({ padding: 0.4, tolerance: 13 }), tap: false });
   L.control.attribution({ prefix: false, position: 'topright' }).addAttribution('Trails © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Map © IGN').addTo(map);
   const Bg = L.TileLayer.extend({ getTileUrl(c) { const z = this._getZoomForUrl(), k = `${z}/${c.x}_${c.y}.webp`; return tiles.has(k) ? 'tiles/' + k : 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; } });
   const bg = { tileSize: 512, zoomOffset: -1, keepBuffer: 3, updateWhenZooming: false };
@@ -50,7 +73,7 @@
   new Bg('', { ...bg, minNativeZoom: 16, maxNativeZoom: 16, minZoom: 15.5, maxZoom: 18 }).addTo(map);
   map.fitBounds(RESORT);
 
-  const G = { area: L.layerGroup().addTo(map), off: L.layerGroup().addTo(map), casing: L.layerGroup().addTo(map), on: L.layerGroup().addTo(map), lift: L.layerGroup().addTo(map), route: L.layerGroup().addTo(map), names: L.layerGroup().addTo(map), poi: L.layerGroup().addTo(map), pins: L.layerGroup().addTo(map), me: L.layerGroup().addTo(map) };
+  const G = { area: L.layerGroup().addTo(map), off: L.layerGroup().addTo(map), casing: L.layerGroup().addTo(map), on: L.layerGroup().addTo(map), lift: L.layerGroup().addTo(map), route: L.layerGroup().addTo(map), names: L.layerGroup().addTo(map), poi: L.layerGroup().addTo(map), pins: L.layerGroup().addTo(map), people: L.layerGroup().addTo(map), me: L.layerGroup().addTo(map) };
   const ll = c => c.map(p => [p[0], p[1]]);
   let lines = [];
   const wState = w => R.stateOf(w.k, idx), info = k => k.map(x => idx.get(x)).find(Boolean);
@@ -123,7 +146,7 @@
     if (home) pin(home, 'Chalet', '', 'home');
     if (z >= 13.5) pin([45.98436, 6.72297], 'Mont Blanc view', '', '');
   }
-  let mt; map.on('zoomend', () => { widths(); pins(); }); map.on('moveend', () => { clearTimeout(mt); mt = setTimeout(() => { names(); pois(); }, 60); });
+  let mt; map.on('zoomend', () => { widths(); pins(); drawPeople(); }); map.on('moveend', () => { clearTimeout(mt); mt = setTimeout(() => { names(); pois(); }, 60); });
 
   // ---------- live status ----------
   let failed = false, busy = false;
@@ -192,18 +215,20 @@
       me.place = place(); paintMe();
       if (!prev || panel === 'loc') { if (panel === 'loc') panel = null; render(); }
       if (follow) frame(!prev);
-      if (routing) reroute(); else if (!panel) render();
-      buttons();
+      if (routing) reroute(); else if (!panel) render(); else if (panel === 'to') { drawTo(); render(); }
+      buttons(); beat();
     }, e => { if (e.code === 1) { denied = true; store.set('loc', null); me = null; paintMe(); if (byTap || routing) show('loc'); } buttons(); }, { enableHighAccuracy: true, maximumAge: 4000, timeout: 30000 });
     buttons();
   }
   function paintMe() {
     G.me.clearLayers(); if (!me) return;
     if (me.acc > 25) L.circle(me.p, { radius: me.acc, stroke: false, fillColor: '#1f7bff', fillOpacity: 0.13, interactive: false }).addTo(G.me);
-    L.marker(me.p, { interactive: false, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="meDot${Date.now() - me.t > 90e3 ? ' old' : ''}">${course != null ? `<i style="transform:rotate(${course}deg)"></i>` : ''}</div>` }) }).addTo(G.me);
+    L.marker(me.p, { interactive: false, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [0, 0], html: P.on ? `<div class="face mine">${P.emoji}</div>` : `<div class="meDot${Date.now() - me.t > 90e3 ? ' old' : ''}">${course != null ? `<i style="transform:rotate(${course}deg)"></i>` : ''}</div>` }) }).addTo(G.me);
   }
   // The map sizes itself to what matters where the phone is.
   function focus() {
+    if (mode === 'view') return people.length ? L.latLngBounds(people.map(x => x.p)).pad(0.15) : RESORT;
+    if (panel === 'to' && pickT) return L.latLngBounds([...pickT.line, ...pickT.ways.flatMap(i => map0.ways[i].c)].map(p => [p[0], p[1]]));
     if (!me || me.place === 'away') return RESORT;
     if (routing && plan && plan.ok) return L.latLngBounds(plan.line.map(p => [p[0], p[1]])).extend(me.p);
     if (me.place === 'valley') { const b = L.latLngBounds([me.p, BASE, ST.pont]); if (home) b.extend(home); return b; }
@@ -221,14 +246,103 @@
     lastFit = Date.now();
     map.flyTo(q, zoom, { duration: now ? 0.7 : 0.5, animate: !matchMedia('(prefers-reduced-motion: reduce)').matches });
   }
-  const unfollow = () => { if (follow && me) { follow = false; buttons(); } };
+  const unfollow = () => { if (follow && (me || mode === 'view')) { follow = false; buttons(); } };
   map.on('dragstart', unfollow);
   map.getContainer().addEventListener('touchstart', e => { if (e.touches.length > 1) unfollow(); }, { passive: true });
   map.getContainer().addEventListener('wheel', unfollow, { passive: true });
-  function buttons() { const b = $('#me'); b.classList.toggle('on', !!me && follow); b.classList.toggle('paused', !me || !follow); b.querySelector('b').textContent = me ? 'Follow me' : 'Where am I?'; $('#go').textContent = routing ? 'Stop the directions' : 'Back to the gondola'; $('#go').classList.toggle('end', routing); $('#sheet').classList.toggle('routing', routing && !panel); for (const x of document.querySelectorAll('#bar [data-p]')) x.classList.toggle('sel', panel === x.dataset.p); }
+  function buttons() { const b = $('#me'); b.classList.toggle('on', !!me && follow); b.classList.toggle('paused', !me || !follow); b.querySelector('b').textContent = me ? 'Follow me' : 'Where am I?'; $('#go').textContent = mode === 'view' ? 'Show everyone' : routing ? 'Stop the directions' : 'Back to the gondola'; $('#me').hidden = mode === 'view'; const sb = $('#shareb'); sb.hidden = mode !== 'fam'; sb.textContent = P.on ? P.emoji + ' Sharing' : 'Share'; sb.classList.toggle('live', P.on); $('#go').classList.toggle('end', routing); $('#sheet').classList.toggle('routing', routing && !panel); for (const x of document.querySelectorAll('#bar [data-p]')) x.classList.toggle('sel', panel === x.dataset.p); }
   $('#me').onclick = () => { follow = true; if (watch == null || denied || !me) locate(true); if (me) { if (panel && !routing) close(); frame(true); } buttons(); };
-  const whole = d => { const s = innerWidth >= 700 ? 0 : $('#sheet').offsetHeight, o = { paddingTopLeft: [6, 70], paddingBottomRight: [6, s + 14] }; d ? map.flyToBounds(RESORT, { ...o, duration: d }) : map.fitBounds(RESORT, o); };
+  const whole = d => { const s = innerWidth >= 700 ? 0 : $('#sheet').offsetHeight, o = { paddingTopLeft: [6, home ? me ? 112 : 158 : 70], paddingBottomRight: [home ? 96 : 6, s + 14] }; d ? map.flyToBounds(RESORT, { ...o, duration: d }) : map.fitBounds(RESORT, o); };
   $('#all').onclick = () => { unfollow(); whole(0.7); };
+
+  // ---------- sharing with the family ----------
+  const seen = at => { const m = (Date.now() + skew - at) / 60e3; return m < 1.5 ? 'just now' : m < 60 ? `${Math.round(m)} min ago` : m < 120 ? 'over an hour ago' : `${Math.floor(m / 60)} hours ago`; };
+  async function beat(force, last) {
+    if (!P.on || !me || !inArea() || Date.now() - me.t > 120e3) return;
+    if (!force && Date.now() - P.sent < 55e3 && !(P.at && R.dist(P.at, me.p) > 60 && Date.now() - P.sent > 15e3)) return;
+    P.sent = Date.now(); P.at = me.p;
+    try {
+      const a = await svc('/here', { id: pid, data: await seal({ n: P.name, p: me.p.map(x => +x.toFixed(5)), a: Math.round(me.acc) }) }, last);
+      if (a.status === 409) { P.on = false; store.set('share', null); draft.msg = 'Your emoji is on another phone now. Pick one to share again.'; show('share'); }
+      if (!P.on && a.status === 200) await svc('/stop', { id: pid }, true);
+      P.bad = a.status !== 200 && a.status !== 409; if (!P.bad) P.ok = Date.now();
+    } catch { P.bad = true; P.sent = Date.now() - 40e3; }
+    if (panel === 'share') render();
+  }
+  let seenN = 0;
+  async function look() {
+    if (!mode) return;
+    try {
+      const a = await svc('/people'); if (a.status !== 200) throw 0;
+      skew = a.now - Date.now(); const list = [];
+      for (const x of a.people) try { const d = await unseal(x.data); if (Array.isArray(d.p)) list.push({ e: x.emoji, n: String(d.n || '').slice(0, 24), p: d.p, a: d.a, at: x.at }); } catch { }
+      const first = peopleOK == null; people = list; peopleOK = true; drawPeople();
+      if (!panel && !routing) render();
+      if (mode === 'view' && follow) frame(first || people.length !== seenN); seenN = people.length;
+    } catch { peopleOK = peopleOK || false; }
+    if (!panel && !routing) render();
+  }
+  // Faces that would sit on top of each other are set side by side.
+  function drawPeople() {
+    G.people.clearLayers(); const left = people.filter(x => !(P.on && x.e === P.emoji)), done = [];
+    for (const x of left) {
+      const q = map.latLngToContainerPoint(x.p), g = done.find(o => o.q.distanceTo(q) < 44);
+      if (g) g.all.push(x); else done.push({ q, all: [x] });
+    }
+    for (const g of done) g.all.forEach((x, i) => {
+      const old = Date.now() + skew - x.at > 45 * 60e3, off = (i - (g.all.length - 1) / 2) * 52;
+      L.marker(g.all[0].p, { zIndexOffset: 900, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="who ${old ? 'old' : ''}" style="margin-left:${off}px"><div class="face">${esc(x.e)}</div><b>${esc(x.n || 'No name')}<small>${seen(x.at)}</small></b></div>` }) }).on('click', () => { unfollow(); map.flyTo(x.p, Math.max(map.getZoom(), 15), { duration: 0.6 }); }).addTo(G.people);
+    });
+  }
+  function whereIs(p) {
+    if (R.dist(p, BASE) < 200) return 'at the gondola base';
+    const n = R.nearest(map0, p, (w, k) => k === 'lift' || w.n);
+    if (n && n.d < 60) { const w = (n.kind === 'way' ? map0.ways : map0.lifts)[n.i]; return n.kind === 'way' ? `on ${w.n}, ${/^[VBRN]$/.test(w.d) ? 'a ' + NAME[w.d].split(',')[0].toLowerCase() + ' trail' : 'a trail'}` : `at the ${w.n} lift`; }
+    return n && n.d < 400 ? 'near the slopes' : 'off the slopes';
+  }
+  const peopleList = () => people.length ? `<ul>${people.map((x, i) => `<li class="tap" data-who="${i}"><span class="face sm">${esc(x.e)}</span><div><strong>${esc(x.n || 'No name')}</strong><span>${esc(whereIs(x.p))}</span></div><span class="tag ${Date.now() + skew - x.at < 15 * 60e3 ? 'o' : ''}">${seen(x.at)}</span></li>`).join('')}</ul>` : '';
+  const draft = { name: P.name, pick: P.emoji, taken: [], all: EMOJI, msg: '', code: false, wait: false };
+  async function loadEmojis() { try { const a = await svc('/emojis', { id: pid }); if (a.status !== 200) throw 0; draft.taken = a.taken; if (a.mine) { P.emoji = a.mine.emoji; P.code = a.mine.code; store.set('emoji', P.emoji); store.set('code', P.code); draft.pick = draft.pick || P.emoji; } else if (P.emoji) { P.emoji = ''; P.code = ''; draft.pick = ''; } if (draft.taken.includes(draft.pick) && !draft.code) draft.pick = ''; draft.err = false; } catch { draft.err = true; } paintForm(); }
+  // The form is built once and then only touched up, so the keyboard stays put while someone types.
+  const form = () => `<label class="fld">Your name<input id="nm" maxlength="20" autocomplete="off" autocapitalize="words" autocorrect="off" enterkeyhint="done"></label>
+    <p class="lab">Your emoji</p><div class="emo" id="emo"></div>
+    <div id="cdw" hidden><label class="fld">Your 4-digit code<input id="cd" inputmode="numeric" maxlength="4" autocomplete="off"></label><p class="mute">Pick your old emoji and type the code from your old screen.</p></div>
+    <p class="mute" id="tkn" hidden>Faded ones are taken. <button class="lnk" data-code>One of them is mine</button></p>`;
+  function paintForm() {
+    const n = $('#nm'); if (!n) return;
+    if (n.value !== draft.name && document.activeElement !== n) n.value = draft.name;
+    const h = draft.all.map(e => { const t = draft.taken.includes(e); return `<button data-e="${e}" class="${draft.pick === e ? 'sel' : ''} ${t && !draft.code ? 'gone' : ''}" ${t && !draft.code ? 'disabled' : ''} aria-label="${e}${t ? ', taken' : ''}">${e}</button>`; }).join('');
+    const g = $('#emo'); if (g._h !== h) { g.innerHTML = h; g._h = h; }
+    $('#cdw').hidden = !draft.code; $('#tkn').hidden = draft.code || !draft.taken.length;
+    const m = $('#fmsg'); m.hidden = !draft.msg; m.textContent = draft.msg;
+    const b = $('[data-start]'); b.disabled = draft.wait; b.textContent = draft.wait ? 'One moment…' : starting ? 'Share my location' : P.on ? 'Save' : 'Start sharing';
+  }
+  async function startSharing() {
+    draft.name = $('#nm').value.trim().slice(0, 20); draft.msg = '';
+    if (!draft.name) { draft.msg = 'Type your name first.'; return paintForm(); }
+    if (!draft.pick) { draft.msg = 'Pick an emoji first.'; return paintForm(); }
+    document.activeElement?.blur?.(); draft.wait = true; paintForm();
+    if (!me) locate(true); // asked for right at the tap, so the phone shows its location question now
+    let a; try { a = await svc('/claim', { id: pid, emoji: draft.pick, ...(draft.code ? { code: $('#cd').value.trim() } : {}) }); } catch { a = { status: 0 }; }
+    draft.wait = false;
+    if (a.status === 200) {
+      Object.assign(P, { on: true, name: draft.name, emoji: a.emoji, code: a.code, sent: 0 });
+      for (const [k, v] of [['share', '1'], ['started', '1'], ['stopq', null], ['name', P.name], ['emoji', P.emoji], ['code', P.code]]) store.set(k, v);
+      draft.code = false; draft.edit = false; const first = starting; leaveStart(); if (me) { paintMe(); beat(true); } drawPeople();
+      if (panel !== 'loc') panel = first ? null : 'share'; render(); if (first && me && follow) frame(true); return;
+    }
+    draft.msg = { 409: `Someone already has ${draft.pick}. Pick another one.`, 403: 'That code doesn’t match.', 429: 'Too many wrong codes. Try again in an hour.' }[a.status] || 'No connection. Try again when you have signal, or open the map without sharing.';
+    if (a.status === 409) { draft.pick = ''; loadEmojis(); } paintForm();
+  }
+  function openStart() {
+    const el = $('#start'); el.hidden = false;
+    el.innerHTML = `<div class="in"><h1>Who’s skiing?</h1><p>Your name and emoji show where you are on the family map.</p>${form()}
+      <p class="seen"><b>Who sees you:</b> ${viewers ? esc(viewers) + ', and everyone' : 'everyone'} with the family’s private links. They see where you last had this map open in the ski area. It clears at midnight, and you can stop any time.</p></div>
+      <div class="ft"><p class="warnt" id="fmsg" hidden></p><button class="btn" data-start></button><button class="lnk" data-skip>Just open the map</button></div>`;
+    paintForm(); loadEmojis();
+  }
+  function leaveStart() { if (!starting) return; starting = false; store.set('started', '1'); const el = $('#start'); el.hidden = true; el.innerHTML = ''; }
+  async function stopSharing() { P.on = false; store.set('share', null); paintMe(); draft.msg = ''; render(); try { const a = await svc('/stop', { id: pid }, true); draft.msg = a.status === 200 ? 'Stopped, and your last spot is gone.' : ''; } catch { store.set('stopq', '1'); draft.msg = 'Stopped. Your last spot will be removed when you have signal.'; } render(); }
 
   // ---------- way back ----------
   let routing = false, plan = null, planAt = 0, planFrom = null, max = +(store.get('max') || 2), turnBack = null;
@@ -265,7 +379,32 @@
     if (age() < 45 && solve(t, 4).ok) { let lo = t, hi = 17 * 60; while (hi - lo > 4) { const q = (lo + hi) >> 1; solve(q, 4).ok ? lo = q : hi = q; } const g = info(map0.lifts[goal()].k); const r = solve(lo, 4); let x = lo; if (g && r.ok) x = Math.min(lo, R.mins(g.to) - r.minutes); v = Math.floor((x - 15) / 5) * 5; }
     turnBack = { t: Date.now(), p: me.p, v }; return v;
   }
+  // ---------- open trails nearest to where someone stands ----------
+  let close1 = null, closeAt = 0, closeFrom = null, closeS = null, pickT = null;
+  function nearby(force) { // from the phone on the slopes, otherwise from the bottom of our gondola
+    const up = me && me.place === 'slopes', from = up ? me.p : BASE;
+    if (!S) return null;
+    if (!force && close1 && closeS === S.read_at && Date.now() - closeAt < 60e3 && R.dist(closeFrom, from) < 40) return close1;
+    const t = paris(), base = { from, idx, all: true, minutes: t.m, ignoreHours: night(t) };
+    let r = R.route(map0, net, { ...base, max }); if (!r.ok || !r.trails.length) r = R.route(map0, net, { ...base, max: 4 });
+    close1 = { up, why: r.ok ? r.late ? 'late' : 'none' : r.why, list: r.ok ? r.trails : [] }; closeAt = Date.now(); closeFrom = from; closeS = S.read_at; return close1;
+  }
+  const far1 = x => { const l = x.steps.filter(s => s.t === 'lift').map(s => s.n); const mn = `${Math.max(1, Math.round(x.minutes))} min`; if (!close1.up && l[0] === 'Grand Massif Express') return mn + (l[1] ? `, gondola, then ${l.slice(1).join(', then ')}` : ' up our gondola'); return mn + (l.length ? `, ride ${l.join(', then ')}` : `, ${m2(x.m)} away`); };
+  function nearList() {
+    const c = nearby(); if (!c) return '<h2>Getting the lift status…</h2>';
+    const l = c.list.filter(x => !x.on);
+    if (!l.length) return `<h2>No open trail in reach</h2><p>${c.why === 'late' ? 'The lifts have stopped for the day.' : c.why === 'far' ? 'You’re away from the marked trails.' : 'Nothing listed as open can be reached from here.'}</p>`;
+    return `<h2>${c.up ? 'Open trails nearest you' : 'Open trails nearest our gondola'}</h2><ul class="near">${l.slice(0, 6).map(x => `<li class="tap" data-to="${esc(x.key)}"><i class="dot ${x.d}"></i><div><strong>${esc(x.n)}</strong><span>${NAME[x.d].split(',')[0]}, ${esc(far1(x))}</span></div><em>›</em></li>`).join('')}</ul>`;
+  }
+  function drawTo() {
+    if (routing) return; G.route.clearLayers(); if (panel !== 'to') return;
+    const x = pickT = (nearby()?.list || []).find(v => v.key === arg) || pickT; if (!x) return;
+    for (const i of x.ways) { L.polyline(ll(map0.ways[i].c), { color: '#fff', weight: 15, opacity: 0.95, interactive: false }).addTo(G.route); }
+    for (const i of x.ways) L.polyline(ll(map0.ways[i].c), { color: COL[x.d], weight: 10, interactive: false }).addTo(G.route);
+    if (x.line.length > 1) { L.polyline(ll(x.line), { color: '#fff', weight: 12, opacity: 0.95, interactive: false }).addTo(G.route); L.polyline(ll(x.line), { color: '#c316c9', weight: 7, interactive: false }).addTo(G.route); }
+  }
   $('#go').onclick = () => {
+    if (mode === 'view') { follow = true; panel = null; render(); return frame(true); }
     if (routing) { routing = false; plan = null; planFrom = null; G.route.clearLayers(); panel = null; render(); if (me && follow) frame(true); return; }
     routing = true; panel = null; follow = true;
     if (!me) { locate(true); render(); } else reroute(true);
@@ -274,8 +413,8 @@
 
   // ---------- panels ----------
   let panel = null, arg = null;
-  function show(p, a) { if (panel === p && a === arg && a == null) return close(); panel = p; arg = a; render(); $('#body').scrollTop = 0; if (p === 'trail' || p === 'lift') { unfollow(); const c = (p === 'trail' ? map0.ways : map0.lifts)[a].c; const b = L.latLngBounds(ll(c)); if (!map.getBounds().contains(b.getCenter()) || map.getZoom() < 13.5) map.flyToBounds(b, { paddingTopLeft: [30, 90], paddingBottomRight: [30, $('#sheet').offsetHeight + 20], maxZoom: 15.5, duration: 0.6 }); } }
-  function close() { panel = null; render(); }
+  function show(p, a) { if (p === 'share' && panel !== 'share') { draft.msg = p === panel ? draft.msg : draft.msg; draft.edit = false; draft.name = P.name; draft.pick = P.emoji; loadEmojis(); } if (panel === p && a === arg && a == null) return close(); panel = p; arg = a; render(); $('#body').scrollTop = 0; if (p === 'trail' || p === 'lift') { unfollow(); const c = (p === 'trail' ? map0.ways : map0.lifts)[a].c; const b = L.latLngBounds(ll(c)); if (!map.getBounds().contains(b.getCenter()) || map.getZoom() < 13.5) map.flyToBounds(b, { paddingTopLeft: [30, 90], paddingBottomRight: [30, $('#sheet').offsetHeight + 20], maxZoom: 15.5, duration: 0.6 }); } }
+  function close() { const was = panel; panel = null; if (was === 'to') { drawTo(); pickT = null; } render(); if (was === 'to' && me && follow) frame(true); }
   document.querySelectorAll('#bar [data-p]').forEach(b => b.onclick = () => show(b.dataset.p));
   const X = '<button class="x" data-x aria-label="Close">✕</button>';
   const TAG = { o: 'Open', c: 'Closed', p: 'Partly open', r: 'Reserved', s: 'Opening later', u: 'Not listed' };
@@ -297,16 +436,29 @@
     const t = paris(), g = info(map0.lifts[GME].k), last = busOK(t) ? hm(buses(t).at(-1).dep) : '?', v = latest();
     return `<div class="facts"><div>Last gondola<b>${!g ? '?' : g.state !== 'O' ? 'Closed' : t.m > R.mins(g.to) ? 'Done today' : g.to}</b></div><div>Last bus<b>${last}</b></div>${v ? `<div>Head back by<b class="${v <= t.m ? 'bad' : ''}">${v <= t.m ? 'Now' : hm(v)}</b></div>` : ''}</div>`;
   }
+  const stepList = steps => steps.map(s => {
+    if (s.t === 'ski') { const x = info(map0.ways[s.w].k), n = x && x.msg ? '. ' + note(x) : ''; return `<li><i class="dot ${s.d}"></i><div><strong>${s.n ? 'Ski ' + esc(s.n) : 'Follow the short link'}</strong><span>${NAME[s.d].split(',')[0]}, ${m2(s.L)}${s.unlisted ? '. No status for this bit, so check the signs' : ''}${esc(n)}</span></div></li>`; }
+    if (s.t === 'lift') return `<li><i class="dot lift"></i><div><strong>Ride ${esc(s.n)}</strong><span>${LK[map0.lifts[s.l].t]}${s.to ? `, last ride ${s.to}` : ''}</span></div></li>`;
+    return `<li><i class="dot walk"></i><div><strong>Walk or glide ${m2(s.L)}</strong></div></li>`;
+  }).join('');
+
   const HTML = {
     home() {
-      if (!me) return `<p>${denied ? 'Location is off, so the map shows the whole resort.' : 'Tap “Where am I?” and the map follows you.'}</p>${facts()}`;
-      if (me.place === 'away') return `<p>You’re outside the ski area, so the map shows all of it.</p>`;
+      if (mode === 'view') return people.length ? `<h2>On the mountain</h2>${peopleList()}` : `<h2>${peopleOK === false ? 'No connection' : peopleOK == null ? 'Looking for everyone…' : 'Nobody is sharing right now'}</h2><p>${peopleOK === false ? 'It keeps trying by itself.' : 'Each person shows up here after opening the map and sharing. You see where they last had it open.'}</p>`;
+      if (!me) return `${nearList()}${facts()}<p class="mute">${denied ? 'Location is off, so the list starts at our gondola.' : 'Tap “Where am I?” to list the trails nearest you.'}</p>`;
+      if (me.place === 'away') return `${nearList()}<p class="mute">You’re outside the ski area, so the map shows all of it.</p>`;
       const n = me.near; let where = '';
       if (me.place === 'valley') where = `You’re in the valley, ${m2(R.dist(me.p, BASE))} from the gondola base.`;
       else if (n && n.d < 40 + me.acc / 2) { const w = (n.kind === 'way' ? map0.ways : map0.lifts)[n.i]; where = w.n ? `You’re ${n.kind === 'way' ? 'on' : 'at'} ${esc(w.n)}${n.kind === 'way' ? ` <span class="mute">(${NAME[w.d].split(',')[0].toLowerCase()})</span>` : ''}` : ''; }
-      return `${where ? `<p><b>${where}</b></p>` : ''}${facts()}`;
+      const others = people.filter(x => !(P.on && x.e === P.emoji)).length;
+      return `${where ? `<p class="here">${where}</p>` : ''}${nearList()}${facts()}${others ? `<p class="mute">${others === 1 ? '1 other person is' : others + ' others are'} sharing on the map.</p>` : ''}`;
     },
-    loc() { return X + `<h2>Turn on location</h2><p>Your phone isn’t sharing its location with this page.</p><ul><li><div><strong>1. Open Settings, then Privacy & Security, then Location Services</strong></div></li><li><div><strong>2. Tap Safari Websites and pick “While Using the App”</strong></div></li><li><div><strong>3. Come back here and tap “Where am I?”</strong></div></li></ul><p class="mute">Your location stays on this phone.</p>`; },
+    share() {
+      const err = draft.msg ? `<p class="warnt"><b>${esc(draft.msg)}</b></p>` : '';
+      if (P.on && !draft.edit) return X + `<h2>${P.emoji} You’re sharing as ${esc(P.name)}</h2><p>${!me ? 'Waiting for your location.' : !inArea() ? 'You’re outside the ski area, so nothing is sent.' : P.bad ? 'No signal, so your last spot hasn’t gone out yet. It keeps trying.' : P.ok ? 'Your family’s private map shows you now.' : 'Sending your spot…'}</p>${err}<button class="btn" data-stop>Stop sharing</button><button class="btn soft" data-edit>Change name or emoji</button><p class="mute">Your code is <b>${esc(P.code)}</b>. It gets ${P.emoji} back if you change phones, so take a screenshot.</p><p class="mute">It sends only while this map is open on your screen, in the ski area. Everyone’s spots clear at midnight.</p>`;
+      return X + `<h2>${P.on ? 'Change name or emoji' : 'Let your family see you'}</h2><p class="mute">${viewers ? esc(viewers) + ', and everyone' : 'Everyone'} with the family’s private links can see you, and only where you last had this map open.</p>${form()}<p class="warnt" id="fmsg" hidden></p><button class="btn" data-start></button>`;
+    },
+    loc() { return X + `<h2>Turn on location</h2><p>Your phone isn’t sharing its location with this page.</p><ul><li><div><strong>1. Open Settings, then Privacy & Security, then Location Services</strong></div></li><li><div><strong>2. Tap Safari Websites and pick “While Using the App”</strong></div></li><li><div><strong>3. Come back here and tap “Where am I?”</strong></div></li></ul><p class="mute">${P.on ? 'It goes only to your family’s private map.' : 'Your location stays on this phone.'}</p>`; },
     route() {
       if (!me) return `<h2>Finding you…</h2><p>Allow location when your phone asks.</p>`;
       if (!plan) return '<h2>Working out the way back…</h2>';
@@ -320,11 +472,7 @@
         return `<h2 class="bad">${head}</h2><p>${txt}</p>${seg}${safe}`;
       }
       const arrive = t.m + plan.minutes, gTo = g && R.mins(g.to), HARD = ['', 'green', 'blue', 'red', 'black'][Math.min(4, plan.hardest)] || 'green';
-      const li = plan.steps.map(s => {
-        if (s.t === 'ski') { const x = info(map0.ways[s.w].k), n = x && x.msg ? '. ' + note(x) : ''; return `<li><i class="dot ${s.d}"></i><div><strong>${s.n ? 'Ski ' + esc(s.n) : 'Follow the short link'}</strong><span>${NAME[s.d].split(',')[0]}, ${m2(s.L)}${s.unlisted ? '. No status for this bit, so check the signs' : ''}${esc(n)}</span></div></li>`; }
-        if (s.t === 'lift') return `<li><i class="dot lift"></i><div><strong>Ride ${esc(s.n)}</strong><span>${LK[map0.lifts[s.l].t]}${s.to ? `, last ride ${s.to}` : ''}</span></div></li>`;
-        return `<li><i class="dot walk"></i><div><strong>Walk or glide ${m2(s.L)}</strong></div></li>`;
-      }).join('');
+      const li = stepList(plan.steps);
       const nb = busOK(t) && buses(t).find(b => b.dep >= arrive + 18);
       return `<h2>About ${Math.max(5, Math.round(plan.minutes / 5) * 5)} min to the gondola</h2>${ver ? '<p class="warnt"><b>Your gondola is listed as closed, so this goes to the Vercland gondola beside it.</b></p>' : ''}<p>Hardest trail: ${HARD}. ${gTo && arrive > gTo - 15 ? `<b class="bad">Go now, the last ride down is ${g.to}.</b>` : `You’d get there around ${hm(Math.round(arrive / 5) * 5)}.`}</p>
         ${plan.used > plan.asked ? `<p class="warnt"><b>Nothing open stays on ${['', 'green', 'blue', 'red'][plan.asked]} or easier, so this way includes a harder trail.</b></p>` : ''}${old ? `<p class="warnt"><b>Based on status from ${when()}. Check the boards.</b></p>` : ''}
@@ -351,10 +499,14 @@
       return X + `<h2>Good to know</h2>${w && w.length ? `<h3>Weather from the resort</h3><ul>${w.map(x => `<li><div><strong>${/^TETE/.test(x.place) ? 'Top of Tête des Saix, 2,120 m' : 'Top of the gondola, 1,600 m'}</strong><span>${[x.temp[0] != null ? `${f(x.temp[0])} morning, ${f(x.temp[1])} afternoon` : '', SKY[x.sky[1]] || '', x.wind ? `wind ${x.wind} km/h` : '', x.snow ? `${x.snow} cm of snow` : ''].filter(Boolean).join(', ')}</span></div></li>`).join('')}</ul>${w[0].risk ? `<p>Avalanche risk: <b>${w[0].risk} of 5</b>. Stay on open trails.</p>` : ''}` : ''}
       <h3>On the map</h3><ul>${['V', 'B', 'R', 'N'].map(d => `<li><i class="dot ${d}"></i><div><strong>${NAME[d]}</strong></div></li>`).join('')}<li><i class="dot lift"></i><div><strong>Open lift</strong></div></li><li><i class="dot"></i><div><strong>Gray and dotted: closed</strong><span>Dashed color: partly open or reserved. Thin dotted color: a link the resort gives no status for</span></div></li></ul>
       <div class="safe">Signs, closed ropes and ski patrol come first. In an emergency call <a href="tel:112">112</a>.</div>
-      <button class="btn" data-share>Share this map</button><p class="mute">${home ? 'The link you share includes the chalet’s position, so send it only to family.' : 'This map doesn’t know the chalet yet.'}</p>
+      ${mode === 'view' ? '' : `<button class="btn" data-share>Send this map to someone</button><p class="mute">${mode === 'fam' ? 'The link is the private family one: it shows the chalet and who’s sharing. Send it only to people skiing with you.' : home ? 'The link you share includes the chalet’s position, so send it only to family.' : 'This map doesn’t know the chalet yet.'}</p>`}
       ${me && inArea() ? `<button class="btn soft" data-home>${home ? 'Move the chalet to where I am' : 'Put the chalet where I am'}</button>` : ''}
-      <p class="mute">Each phone shows only its own location, and it stays on that phone. The map keeps working without signal after you’ve opened it once, with the last status it got.</p>
+      <p class="mute">${mode === 'view' ? 'You see where each person last had the map open, and spots clear at midnight.' : mode === 'fam' ? 'Your location stays on this phone unless you tap Share.' : 'Each phone shows only its own location, and it stays on that phone.'} The map keeps working without signal after you’ve opened it once, with the last status it got.</p>
       <p class="mute">Status: <a href="https://bulletin.lumiplan.pro/displayAll.php?lang=fr&region=alpes&pays=france&station=grand-massif" target="_blank" rel="noopener">resort bulletin</a>. Trails and lifts © OpenStreetMap contributors. Background © IGN. Not an official resort map.</p>`;
+    },
+    to() {
+      const x = pickT; if (!x) return X + '<h2>That trail isn’t in reach any more</h2>';
+      return X + `<h2><i class="dot ${x.d}"></i> ${esc(x.n)}</h2><p><b>${NAME[x.d]}</b>, ${m2(x.L)} long. ${x.on ? 'You’re on it.' : `About ${Math.max(1, Math.round(x.minutes))} min to its start.`}</p>${x.on ? '' : `<h3>${me && me.place === 'slopes' ? 'How to get there' : 'From the bottom of our gondola'}</h3><ul>${stepList(x.steps)}<li><i class="dot ${x.d}"></i><div><strong>Start of ${esc(x.n)}</strong></div></li></ul>`}<div class="safe">Signs, closed ropes and ski patrol come first.</div>`;
     },
     trail(i) { const w = map0.ways[i], s = wState(w), x = info(w.k); return X + `<h2>${esc(w.n || 'Link between trails')}</h2><p>${NAME[w.d]}, ${m2(map0.ways.filter(v => v.n && v.n === w.n && v.k[0] === w.k[0]).reduce((a, v) => a + v.L, 0) || w.L)} ${tag(s)}</p>${x && x.msg ? `<p>${esc(note(x))}</p>` : ''}${s === 'p' && !(x && x.msg) ? '<p>One half is open and the other is closed. The resort doesn’t say where it splits, so check the signs.</p>' : ''}${s === 'u' ? '<p>The resort gives no status for this bit.</p>' : ''}`; },
     lift(i) { const l = map0.lifts[i], s = R.stateOf(l.k, idx); return X + `<h2>${esc(l.n)}</h2><p>${LK[l.t]}, ${m2(l.L)}, up to ${Math.round(l.c.at(-1)[2] / 10) * 10} m ${tag(s)}</p><p>${esc(liftLine(l))}</p>`; },
@@ -363,28 +515,42 @@
   function render() {
     const b = $('#body'), y = b.scrollTop, html = panel ? HTML[panel](arg) : routing ? HTML.route() : HTML.home();
     if (b._h !== html) { b.innerHTML = html; b._h = html; b.scrollTop = y; }
+    if (panel === 'share' && !starting) paintForm();
     buttons();
   }
-  $('#body').addEventListener('click', async e => {
+  document.addEventListener('input', e => { if (e.target.id === 'nm') draft.name = e.target.value; });
+  const tapped = async e => {
     const q = s => e.target.closest(s); let t;
-    if (q('[data-x]')) return close();
+    if (q('[data-x]')) { draft.msg = ''; return close(); }
+    if (t = q('[data-who]')) { unfollow(); const z = 15, o = innerWidth >= 700 ? 0 : ($('#sheet').offsetHeight - 70) / 2; return map.flyTo(map.unproject(map.project(people[+t.dataset.who].p, z).add([0, o]), z), z, { duration: 0.7 }); }
+    if (t = q('[data-e]')) { draft.pick = t.dataset.e; draft.msg = ''; return paintForm(); }
+    if (q('[data-code]')) { draft.code = true; return paintForm(); }
+    if (q('[data-skip]')) return leaveStart();
+    if (q('[data-start]')) return startSharing();
+    if (q('[data-stop]')) return stopSharing();
+    if (q('[data-edit]')) { draft.edit = true; draft.name = P.name; draft.pick = P.emoji; loadEmojis(); return render(); }
     if (t = q('[data-max]')) { max = +t.dataset.max; store.set('max', max); return reroute(true); }
+    if (t = q('[data-to]')) { panel = 'to'; arg = t.dataset.to; pickT = null; drawTo(); render(); $('#body').scrollTop = 0; follow = true; buttons(); return frame(true); }
     if (t = q('[data-l]')) return show('lift', +t.dataset.l);
     if (t = q('[data-w]')) return show('trail', +t.dataset.w);
-    if (q('[data-home]')) { home = [+me.p[0].toFixed(5), +me.p[1].toFixed(5)]; store.set('home', home.join(',')); history.replaceState(null, '', '#home=' + home.join(',')); pins(); return render(); }
-    if (q('[data-share]')) { const url = location.origin + location.pathname + (home ? '#home=' + home.join(',') : ''); try { if (navigator.share) await navigator.share({ title: 'Our ski map', url }); else { await navigator.clipboard.writeText(url); e.target.textContent = 'Link copied'; } } catch { } }
-  });
+    if (q('[data-home]')) { home = [+me.p[0].toFixed(5), +me.p[1].toFixed(5)]; store.set('home', home.join(',')); history.replaceState(null, '', privateHash()); pins(); return render(); }
+    if (q('[data-share]')) { const url = location.origin + location.pathname + (mode === 'fam' || home ? privateHash() : ''); try { if (navigator.share) await navigator.share({ title: 'Our ski map', url }); else { await navigator.clipboard.writeText(url); e.target.textContent = 'Link copied'; } } catch { } }
+  };
+  $('#body').addEventListener('click', tapped); $('#start').addEventListener('click', tapped);
 
   new ResizeObserver(() => document.documentElement.style.setProperty('--sheet', (innerWidth >= 700 ? 0 : $('#sheet').offsetHeight) + 'px')).observe($('#sheet'));
 
   // ---------- go ----------
-  render(); whole(0); draw(); pins(); head(); refresh();
-  if (store.get('loc')) locate(false);
+  if (starting) openStart();
+  render(); whole(0); draw(); pins(); head(); refresh(); look();
+  if (store.get('stopq') && mode === 'fam' && !P.on) svc('/stop', { id: pid }).then(() => store.set('stopq', null), () => { });
+  if (mode !== 'view' && (store.get('loc') || P.on)) locate(false);
+  setInterval(() => { if (!document.hidden) { look(); beat(); } }, 25e3);
   setInterval(() => { if (!document.hidden) refresh(); }, 20e3);
   setInterval(() => { if (document.hidden) return; head(); if (me) paintMe(); if (!panel || panel === 'bus') render(); }, 30e3);
-  const wake = () => { if (document.hidden) return; refresh(); if (watch != null) locate(false); };
+  const wake = () => { if (document.hidden) { if (Date.now() - P.sent > 8e3) beat(true, true); return; } refresh(); look(); if (watch != null) locate(false); };
   document.addEventListener('visibilitychange', wake); addEventListener('online', refresh); addEventListener('pageshow', e => e.persisted && wake());
-  addEventListener('hashchange', () => { readHome(); pins(); });
+  addEventListener('hashchange', () => { if (KEY.test(location.hash)) return location.reload(); readHome(); pins(); });
   if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { });
   globalThis.skiMap = { map, state: () => ({ me, follow, routing, plan, panel, status: S && S.read_at }) };
 })();

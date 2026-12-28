@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="lib/leaflet.css">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="app.css?v=3">
 </head>
 <body>
 <div id="map" aria-label="Ski map"></div>
@@ -33,18 +33,21 @@
   </button>
 </div>
 
+<div id="start" role="dialog" aria-label="Who’s skiing?" hidden></div>
+
 <section id="sheet" aria-label="Details">
   <div id="body"></div>
   <nav id="bar">
     <button id="go" class="main">Back to the gondola</button>
     <button data-p="open">What’s open</button>
     <button data-p="bus">Buses</button>
+    <button data-p="share" id="shareb" hidden>Share</button>
     <button data-p="info">Info</button>
   </nav>
 </section>
 
 <script src="lib/leaflet.js"></script>
-<script src="router.js"></script>
-<script src="app.js"></script>
+<script src="router.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

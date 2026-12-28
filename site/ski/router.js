@@ -92,7 +92,7 @@
     const { nodes, edges } = net, N = nodes.length, idx = opts.idx, max = opts.max || 4;
     const wState = map.ways.map(w => stateOf(w.k, idx)), lState = map.lifts.map(l => stateOf(l.k, idx));
     const lInfo = map.lifts.map(l => l.k.map(k => idx.get(k)).find(Boolean));
-    const goalLift = map.lifts[opts.goal], goal = goalLift.b;
+    const goal = opts.all ? -1 : map.lifts[opts.goal].b;
     const cost = new Float64Array(N).fill(Infinity), time = new Float64Array(N).fill(Infinity), prev = new Array(N).fill(null), done = new Uint8Array(N);
     const near = nearest(map, opts.from), fromZ = opts.z ?? (near && near.d < 60 ? near.z : null);
     const reach = Math.max(120, Math.min(600, (near ? near.d : 1e9) + 80));
@@ -133,8 +133,12 @@
         const c = cost[u] + dc; if (c < cost[e.to]) { cost[e.to] = c; time[e.to] = time[u] + dt; prev[e.to] = { from: u, e }; }
       }
     }
+    if (opts.all) return { ok: true, near, late, trails: reachable(map, net, wState, near, cost, time, prev, trace) };
     if (cost[goal] === Infinity) return { ok: false, why: late ? 'late' : 'none', near };
-    const path = []; for (let i = goal; i >= 0;) { const p = prev[i]; path.push({ node: i, ...p }); i = p.from; }
+    return { ok: true, ...trace(goal), near };
+
+    function trace(end) {
+    const path = []; for (let i = end; i >= 0;) { const p = prev[i]; path.push({ node: i, ...p }); i = p.from; }
     path.reverse();
     const steps = [], line = [[opts.from[0], opts.from[1]]];
     let hardest = 0;
@@ -150,7 +154,26 @@
         line.push(p);
       } else { if (last && last.t === 'walk') { last.L += e.L; last.line.push(p); } else steps.push({ t: 'walk', L: e.L, line: [line[line.length - 1], p] }); line.push(p); }
     }
-    return { ok: true, steps: tidy(steps), line, minutes: time[goal] / 60, hardest, near };
+    return { steps: tidy(steps), line, minutes: time[end] / 60, hardest };
+    }
+  }
+
+  // Every open named trail that can be reached on open lifts and trails, quickest first.
+  // The way in is the quickest point in the upper third of the trail.
+  function reachable(map, net, wState, near, cost, time, prev, trace) {
+    const g = new Map(), at = new Map(); net.nodes.forEach((n, i) => { if (n.lift === undefined) at.set(n.p[0] + ',' + n.p[1], i); });
+    map.ways.forEach((w, i) => { if (w.n && RANK[w.d] <= 4 && w.d && w.k.length && wState[i] === 'o') { const k = w.k[0]; g.has(k) ? g.get(k).push(i) : g.set(k, [i]); } });
+    const out = [], on = near && near.kind === 'way' && near.d < 45 ? map.ways[near.i].k[0] : null;
+    for (const [key, ways] of g) {
+      const z = ways.flatMap(i => map.ways[i].c.map(p => p[2] ?? 0)), hi = Math.max(...z), cut = hi - Math.max(8, (hi - Math.min(...z)) / 3);
+      let best = -1; for (const i of ways) for (const p of map.ways[i].c) { if ((p[2] ?? 0) < cut) continue; const j = at.get(p[0] + ',' + p[1]); if (j !== undefined && cost[j] < Infinity && (best < 0 || cost[j] < cost[best])) best = j; }
+      if (best < 0) continue;
+      const w = map.ways[ways[0]], t = trace(best);
+      // The last bit of the way in can already be the trail itself.
+      while (t.steps.length > 1 && t.steps.at(-1).t === 'ski' && t.steps.at(-1).n === w.n) t.steps.pop();
+      out.push({ key, ways, n: w.n, d: w.d, on: key === on, minutes: t.minutes, m: t.line.reduce((a, p, i, l) => i ? a + dist(l[i - 1], p) : 0, 0), steps: t.steps, line: t.line, hardest: t.hardest, L: ways.reduce((a, i) => a + map.ways[i].L, 0) });
+    }
+    return out.sort((a, b) => a.minutes - b.minutes);
   }
   // Drop tiny steps nobody would notice and join trails that a tiny step split in two.
   function tidy(steps) {
