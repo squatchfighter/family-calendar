@@ -93,3 +93,9 @@ h2 .dot{display:inline-block;vertical-align:-2px}
 #sheet:has(.near) #body{max-height:37vh}
 
 .sq{width:1.25em;height:1.25em;vertical-align:-.28em}.face .sq{width:34px;height:34px;border-radius:50%}.face.sm .sq{width:31px;height:31px}.emo .sq{width:34px;height:34px;display:block;margin:auto}
+
+.cols{display:flex;gap:8px;margin:0 0 12px}.cols button{flex:1;min-height:58px;border-radius:13px;color:#fff;font-size:18px;font-weight:700;line-height:1.15}.cols small{display:block;font-size:14px;font-weight:600}
+.cV{background:var(--V)}.cB{background:var(--B)}.cR{background:var(--R)}.cN{background:var(--N)}.cols .none{opacity:.45}
+.here+.lab,.lab:first-child{margin-top:0}
+#sheet:has(.near) #body{max-height:42vh}
+h2+p{padding-right:44px}

@@ -111,9 +111,13 @@
       if (j >= 0) { const L = dist(w.c[near.seg], opts.from), t = L / SPEED[w.d]; if (t < cost[j]) { cost[j] = t; time[j] = t; prev[j] = { from: -1, e: { t: 'ski', w: near.i, L, first: true } }; } }
     }
     let late = false;
-    for (;;) {
-      let u = -1; for (let i = 0; i < N; i++) if (!done[i] && cost[i] < Infinity && (u < 0 || cost[i] < cost[u])) u = i;
-      if (u < 0 || u === goal) break;
+    const heap = []; // [cost, node], smallest on top; outdated entries are skipped when they come up
+    const push = (c, n) => { let i = heap.push([c, n]) - 1; while (i) { const q = (i - 1) >> 1; if (heap[q][0] <= heap[i][0]) break; [heap[q], heap[i]] = [heap[i], heap[q]]; i = q; } };
+    const pop = () => { const top = heap[0], end = heap.pop(); if (heap.length) { heap[0] = end; for (let i = 0; ;) { let k = 2 * i + 1; if (k >= heap.length) break; if (k + 1 < heap.length && heap[k + 1][0] < heap[k][0]) k++; if (heap[i][0] <= heap[k][0]) break; [heap[k], heap[i]] = [heap[i], heap[k]]; i = k; } } return top; };
+    for (let i = 0; i < N; i++) if (cost[i] < Infinity) push(cost[i], i);
+    while (heap.length) {
+      const [, u] = pop(); if (done[u]) continue;
+      if (u === goal) break;
       done[u] = 1;
       for (const e of edges[u]) {
         let dt, dc;
@@ -130,7 +134,7 @@
           if (!opts.ignoreHours && inf) { const to = mins(inf.to), fr = mins(inf.from); if (to != null && arrive > to - 2) { late = true; continue; } if (fr != null && arrive < fr) wait = Math.max(WAIT, (fr - arrive) * 60); }
           dt = wait + e.L / LIFT_SPEED[map.lifts[e.l].t]; dc = dt + 60;
         }
-        const c = cost[u] + dc; if (c < cost[e.to]) { cost[e.to] = c; time[e.to] = time[u] + dt; prev[e.to] = { from: u, e }; }
+        const c = cost[u] + dc; if (c < cost[e.to]) { push(c, e.to); cost[e.to] = c; time[e.to] = time[u] + dt; prev[e.to] = { from: u, e }; }
       }
     }
     if (opts.all) return { ok: true, near, late, trails: reachable(map, net, wState, near, cost, time, prev, trace) };
