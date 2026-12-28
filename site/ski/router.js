@@ -136,7 +136,7 @@
           const inf = lInfo[e.l], arrive = opts.minutes + time[u] / 60;
           let wait = WAIT, tight = 0;
           if (!opts.ignoreHours && inf) { const to = mins(inf.to), fr = mins(inf.from); if (to != null && arrive > to - 2) { late = true; continue; } if (to != null && !opts.plain && arrive > to - TIGHT && e.l !== opts.goal) tight = 240; if (fr != null && arrive < fr) wait = Math.max(WAIT, (fr - arrive) * 60); }
-          dt = wait + e.L / LIFT_SPEED[map.lifts[e.l].t]; dc = dt + 60 + tight;
+          dt = wait + e.L / LIFT_SPEED[map.lifts[e.l].t]; dc = dt + 60 + tight + (e.l === opts.shy ? 300 : 0); // a lift they'd rather skip, still used when nothing else goes
         }
         const c = cost[u] + dc; if (c < cost[e.to]) { push(c, e.to); cost[e.to] = c; time[e.to] = time[u] + dt; on[e.to] = nm; far[e.to] = nm && nm === on[u] ? far[u] + (e.t === 'ski' ? e.L : 0) : e.L; prev[e.to] = { from: u, e }; }
       }
@@ -178,7 +178,7 @@
     // Changing trail costs about two minutes of patience, a walk one, and a last ride with little time left counts as well.
     const turns = r => { let c = 0, l = ''; for (const s of r.steps) { if (s.t === 'lift') l = ''; else if (s.t === 'walk') c += 0.5; else if (s.n) { if (l && l !== s.n) c++; l = s.n; } } return c; };
     const tight = r => r.steps.some(s => s.t === 'lift' && s.to && s.l !== opts.goal && s.at > mins(s.to) - TIGHT) ? 4 : 0;
-    const score = r => r.minutes + 2 * turns(r) + 3 * r.hardest + tight(r) - (r.favor && r.favor === opts.keep ? 2 : 0), here = quick.near && quick.near.kind === 'way' && map.ways[quick.near.i].n;
+    const score = r => r.minutes + 2 * turns(r) + 3 * r.hardest + tight(r) + (r.steps.some(s => s.t === 'lift' && s.l === opts.shy) ? 6 : 0) - (r.favor && r.favor === opts.keep ? 2 : 0), here = quick.near && quick.near.kind === 'way' && map.ways[quick.near.i].n;
     let best = quick; const take = r => { if (r.ok && r.hardest <= quick.hardest && score(r) < score(best)) best = r; }; const calm = route(map, net, opts); take(calm);
     for (const n of new Set([opts.keep, here, ...[...quick.steps, ...(calm.steps || [])].filter(x => x.t === 'ski').map(x => x.n)])) if (n) { const r = route(map, net, { ...opts, favor: n }); r.favor = n; take(r); }
     return best;
