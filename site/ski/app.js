@@ -227,7 +227,8 @@
   map.getContainer().addEventListener('wheel', unfollow, { passive: true });
   function buttons() { const b = $('#me'); b.classList.toggle('on', !!me && follow); b.classList.toggle('paused', !me || !follow); b.querySelector('b').textContent = me ? 'Follow me' : 'Where am I?'; $('#go').textContent = routing ? 'Stop the directions' : 'Back to the gondola'; $('#go').classList.toggle('end', routing); $('#sheet').classList.toggle('routing', routing && !panel); for (const x of document.querySelectorAll('#bar [data-p]')) x.classList.toggle('sel', panel === x.dataset.p); }
   $('#me').onclick = () => { follow = true; if (watch == null || denied || !me) locate(true); if (me) { if (panel && !routing) close(); frame(true); } buttons(); };
-  $('#all').onclick = () => { unfollow(); const s = innerWidth >= 700 ? 0 : $('#sheet').offsetHeight; map.flyToBounds(RESORT, { paddingTopLeft: [6, 70], paddingBottomRight: [6, s], duration: 0.7 }); };
+  const whole = d => { const s = innerWidth >= 700 ? 0 : $('#sheet').offsetHeight, o = { paddingTopLeft: [6, 70], paddingBottomRight: [6, s + 14] }; d ? map.flyToBounds(RESORT, { ...o, duration: d }) : map.fitBounds(RESORT, o); };
+  $('#all').onclick = () => { unfollow(); whole(0.7); };
 
   // ---------- way back ----------
   let routing = false, plan = null, planAt = 0, planFrom = null, max = +(store.get('max') || 2), turnBack = null;
@@ -377,7 +378,7 @@
   new ResizeObserver(() => document.documentElement.style.setProperty('--sheet', (innerWidth >= 700 ? 0 : $('#sheet').offsetHeight) + 'px')).observe($('#sheet'));
 
   // ---------- go ----------
-  draw(); pins(); head(); render(); refresh();
+  render(); whole(0); draw(); pins(); head(); refresh();
   if (store.get('loc')) locate(false);
   setInterval(() => { if (!document.hidden) refresh(); }, 20e3);
   setInterval(() => { if (document.hidden) return; head(); if (me) paintMe(); if (!panel || panel === 'bus') render(); }, 30e3);
