@@ -68,7 +68,7 @@
 
   // ---------- map ----------
   const RESORT = L.latLngBounds([45.982, 6.636], [46.086, 6.745]);
-  const map = L.map('map', { zoomControl: false, attributionControl: false, minZoom: 10, maxZoom: 17.5, zoomSnap: 0.25, zoomDelta: 0.5, maxBounds: [[45.86, 6.5], [46.19, 6.92]], maxBoundsViscosity: 0.7, renderer: L.canvas({ padding: 0.4, tolerance: 13 }), tap: false });
+  const map = L.map('map', { zoomControl: false, attributionControl: false, minZoom: 10, maxZoom: 17.5, zoomSnap: 0.25, zoomDelta: 0.5, maxBounds: [[45.86, 6.5], [46.19, 6.92]], maxBoundsViscosity: 0.7, renderer: L.canvas({ padding: 0.4, tolerance: 14 }), tap: false });
   L.control.attribution({ prefix: false, position: 'topright' }).addAttribution('Trails © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Map © IGN').addTo(map);
   const Bg = L.TileLayer.extend({ getTileUrl(c) { const z = this._getZoomForUrl(), k = `${z}/${c.x}_${c.y}.webp`; return tiles.has(k) ? 'tiles/' + k : 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; } });
   const bg = { tileSize: 512, zoomOffset: -1, keepBuffer: 3, updateWhenZooming: false };
@@ -103,7 +103,7 @@
     });
     widths(); names(); pois();
   }
-  const widths = () => { const z = map.getZoom(), w = z < 12.5 ? 3 : z < 13.5 ? 3.8 : z < 14.5 ? 4.8 : z < 15.5 ? 6.2 : 7.5; for (const l of lines) l.setStyle({ weight: Math.max(1.6, l._w * w + (l._w > 1.5 ? 0.4 : 0)) }); };
+  const widths = () => { const z = map.getZoom(), w = z < 12.5 ? 2.1 : z < 13.5 ? 2.7 : z < 14.5 ? 3.4 : z < 15.5 ? 4.4 : 5.4; for (const l of lines) l.setStyle({ weight: Math.max(1.2, l._w * w + (l._w > 1.5 ? 0.2 : 0)) }); };
 
   let boxes = [];
   function names() {
@@ -485,16 +485,16 @@
     G.route.clearLayers(); const g = nav(), pk = picked();
     if (pk) {
       const put = (c, o) => L.polyline(ll(c), { renderer: wayR, pane: 'way', interactive: false, lineCap: 'round', lineJoin: 'round', ...o }).addTo(G.route), cs = pk.lift ? [pk.lift.c] : pk.ways.map(i => map0.ways[i].c), off = pk.lift ? R.stateOf(pk.lift.k, idx) !== 'o' : !/[opr]/.test(wState(map0.ways[arg]));
-      for (const c of cs) put(c, { color: '#fff', weight: 16 }); for (const c of cs) put(c, { color: pk.lift ? '#ffb400' : COL[pk.d], weight: 10, dashArray: off ? '2 15' : null });
+      for (const c of cs) put(c, { color: '#fff', weight: 11.5 }); for (const c of cs) put(c, { color: pk.lift ? '#ffb400' : COL[pk.d], weight: 7, dashArray: off ? '2 11' : null });
       return;
     }
     if (!g) return;
     const put = (c, o) => L.polyline(ll(c), { renderer: wayR, pane: 'way', interactive: false, lineCap: 'round', lineJoin: 'round', ...o }).addTo(G.route);
-    if (g.x) { for (const i of g.ways) put(map0.ways[i].c, { color: '#fff', weight: 16 }); for (const i of g.ways) put(map0.ways[i].c, { color: COL[g.x.d], weight: 11 }); }
+    if (g.x) { for (const i of g.ways) put(map0.ways[i].c, { color: '#fff', weight: 11.5 }); for (const i of g.ways) put(map0.ways[i].c, { color: COL[g.x.d], weight: 7.5 }); }
     const there = g.x && !g.run && !g.x.place; // the way to a trail is purple, so it can't be mistaken for the trail
     if (g.steps.length && g.line.length > 1) {
-      if (!there) put(g.line, { color: '#0f2747', weight: 19 }); put(g.line, { color: '#fff', weight: there ? 13 : 15 }); if (there) put(g.line, { color: '#c316c9', weight: 3, opacity: 0.6 });
-      for (const x of g.steps) { const lift = x.t !== 'ski' && x.t !== 'walk'; put(x.line, { color: lift ? '#ffb400' : x.t === 'walk' ? '#5a6880' : there ? '#c316c9' : COL[x.d], weight: there ? 7 : 10, dashArray: lift ? '1 14' : x.t === 'walk' ? '1 13' : null }); }
+      if (!there) put(g.line, { color: '#0f2747', weight: 14 }); put(g.line, { color: '#fff', weight: there ? 9.5 : 11 }); if (there) put(g.line, { color: '#c316c9', weight: 2.2, opacity: 0.6 });
+      for (const x of g.steps) { const lift = x.t !== 'ski' && x.t !== 'walk'; put(x.line, { color: lift ? '#ffb400' : x.t === 'walk' ? '#5a6880' : there ? '#c316c9' : COL[x.d], weight: there ? 5.2 : 7.6, dashArray: lift ? '1 11' : x.t === 'walk' ? '1 10' : null }); }
     }
     if (g.steps.length) L.marker([g.end[0], g.end[1]], { interactive: false, zIndexOffset: 950, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="pin dest"><b>${g.back ? 'Gondola down' : g.run ? esc(g.lift.n) : g.x.place ? (g.x.place.who && !g.x.gap ? pic(g.x.place.who) + ' ' : '') + esc(pinName(g.x)) : 'Start of ' + esc(g.x.n)}</b></div>` }) }).addTo(G.route);
   }
@@ -902,7 +902,7 @@ document.addEventListener('click', e => { if (e.target.closest('#me, #go, [data-
   setInterval(() => { if (!document.hidden) refresh(); }, 20e3);
   setInterval(() => { if (document.hidden) return; head(); if (me) paintMe(); if (people.length) drawPeople(); if (!panel || panel === 'bus' || panel === 'who' || (placeT && placeT.who)) render(); }, 30e3);
   // A newer version of this page loads by itself when someone comes back to it, never in the middle of something.
-  const APP = '14'; let newer = false;
+  const APP = '15'; let newer = false;
   const fresh = async () => { try { const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim(); newer = /^\d+$/.test(v) && +v > +APP && sessionStorage.getItem('ski.tried') !== v; if (newer) { newer = v; navigator.serviceWorker?.getRegistration().then(g => g && g.update()).catch(() => { }); } } catch { } };
   const swap = async () => { await fresh(); if (!newer || routing || starting || panel || document.hidden) return; try { sessionStorage.setItem('ski.tried', newer); } catch { return; } location.reload(); };
   const wake = () => { if (document.hidden) { if (Date.now() - P.sent > 8e3) beat(true, true); return; } refresh(); look(); swap(); if (watch != null) locate(false); };
