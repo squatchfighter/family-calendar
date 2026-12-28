@@ -112,3 +112,5 @@ h2+p{padding-right:44px}
 .step strong{display:block;font-size:29px;line-height:1.1;font-weight:800}.step span{display:block;font-size:21px;font-weight:600;margin-top:2px}
 .gw{font-size:16px;margin:8px 0 0}
 .gb{display:flex;gap:8px;margin-top:12px;position:sticky;bottom:0;background:var(--bg)}.gb button{flex:1 1 auto;min-height:50px;border-radius:12px;background:var(--soft);font-weight:700;font-size:16px;padding:0 6px}.gb .end{background:var(--navy);color:#fff;flex:0 0 78px}
+
+.loop{flex-direction:column;min-height:58px;font-size:18px;margin:0 0 12px;line-height:1.2}.loop small{font-size:14px}

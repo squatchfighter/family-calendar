@@ -229,7 +229,8 @@
       if (w.dir > 0 && q.left > 35 && (!now || !now.up || q.d < now.d)) now = { i, d: q.d, left: q.left, up: true };
       if (w.dir < 0 && (i === GME || i === VER) && q.s > 60 && !now) now = { i, d: q.d, left: q.s, up: false }; // the only lifts people ride down
     });
-    ride = now;
+    ride = now; if (now && now.up) lastUp = now.i;
+    else { let b = 80; map0.lifts.forEach((l, i) => { const d = R.dist(l.c.at(-1), p); if (d < b && !DRAG.test(l.t) && l.t !== 'magic_carpet' && R.stateOf(l.k, idx) === 'o') { b = d; lastUp = i; } }); }
   }
   const origin = () => ride && ride.up ? map0.lifts[ride.i].c.at(-1) : me && me.place === 'slopes' ? me.p : BASE;
   function locate(byTap) {
@@ -243,7 +244,7 @@
       rideTick(p, me.acc); me.place = ride ? ride.up ? 'slopes' : 'valley' : place(); paintMe();
       if (!prev || panel === 'loc') { if (panel === 'loc') panel = null; render(); }
       if (follow) frame(!prev);
-      if (routing) reroute(); else if (!panel) render(); else if (isTo()) { drawTo(); render(); }
+      if (routing) reroute(); else if (!panel) render(); else if (isTo()) { if (run && ride && ride.up && ride.i === run.i) close(); else { drawTo(); render(); } }
       buttons(); beat();
     }, e => { if (e.code === 1) { denied = true; store.set('loc', null); me = null; paintMe(); if (byTap || routing) show('loc'); } buttons(); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 30000 });
     buttons();
@@ -256,7 +257,7 @@
   // The map sizes itself to what matters where the phone is.
   function focus() {
     if (mode === 'view') return people.length ? L.latLngBounds(people.map(x => x.p)).pad(0.15) : RESORT;
-    const g = nav(); if (g) return g.steps.length ? L.latLngBounds(ll(g.line)) : L.latLngBounds(ll(g.ways ? g.ways.flatMap(i => map0.ways[i].c) : g.line));
+    const g = nav(); if (g) return g.steps.length ? L.latLngBounds(ll(g.line)) : L.latLngBounds(ll(g.ways && g.ways.length ? g.ways.flatMap(i => map0.ways[i].c) : g.line));
     if (!me || me.place === 'away') return RESORT;
     if (me.place === 'valley') { const b = L.latLngBounds([me.p, BASE, ST.pont]); if (home) b.extend(home); return b; }
     // On the slopes: far enough to show the nearest open lift, wider when moving fast or when GPS is vague.
@@ -395,6 +396,7 @@
   }
   // What someone is following right now: the way to a trail or back to the gondola. Null when there's none.
   function nav() {
+    if (!routing && isTo() && pickT && run) { const w = { x: pickT, on: true, run: true, lift: map0.lifts[run.i], ways: [], steps: run.r.steps, line: run.r.line, minutes: run.r.minutes }; w.end = w.line.at(-1); return w; }
     const w = routing ? panel ? null : plan && plan.ok ? { back: true, steps: plan.steps, line: plan.line, minutes: plan.minutes } : null : isTo() && pickT ? { x: pickT, ways: pickT.ways, on: pickT.on && !(ride && ride.up), at: !pickT.on && pickT.m < 40 && me && me.place === 'slopes' && !(ride && ride.up), steps: pickT.on || (pickT.m < 40 && me && me.place === 'slopes') ? [] : pickT.steps, line: pickT.line, minutes: pickT.minutes } : null;
     if (!w) return null; w.end = w.line.at(-1);
     if (ride && ride.up && me) { const l = map0.lifts[ride.i]; w.steps = [{ t: 'ride', n: l.n, L: ride.left, line: [me.p, l.c.at(-1)] }, ...w.steps]; w.line = [me.p, ...w.line]; w.minutes += ride.left / 240; }
@@ -408,7 +410,7 @@
       put(g.line, { color: '#0f2747', weight: 19 }); put(g.line, { color: '#fff', weight: 15 });
       for (const x of g.steps) { const lift = x.t !== 'ski' && x.t !== 'walk'; put(x.line, { color: lift ? '#ffb400' : x.t === 'walk' ? '#5a6880' : COL[x.d], weight: 10, dashArray: lift ? '1 14' : x.t === 'walk' ? '1 13' : null }); }
     }
-    if (g.steps.length) L.marker([g.end[0], g.end[1]], { interactive: false, zIndexOffset: 950, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="pin dest"><b>${g.back ? 'Gondola down' : 'Start of ' + esc(g.x.n)}</b></div>` }) }).addTo(G.route);
+    if (g.steps.length) L.marker([g.end[0], g.end[1]], { interactive: false, zIndexOffset: 950, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="pin dest"><b>${g.back ? 'Gondola down' : g.run ? esc(g.lift.n) : 'Start of ' + esc(g.x.n)}</b></div>` }) }).addTo(G.route);
   }
   function latest() { // the last moment the way back still works, with 15 minutes to spare
     if (!me || me.place !== 'slopes') return null;
@@ -420,11 +422,31 @@
   }
   // ---------- open trails nearest to where someone stands ----------
   let nearC = new Map(), nearAt = 0, nearFrom = null, nearS = null, pickT = null, colKey = null, colMax = 0, colQuick = null, colPick = false, colD = 'B';
+  // Trails that end where only a drag lift, or nothing open, leads on to a gondola down. key -> 'drag' or 'none'
+  let exits = null, lastUp = null, run = null, runTo = null;
+  function exitOf(key) {
+    if (!exits) {
+      exits = new Map(); const g = goal();
+      if (g >= 0) {
+        const easy = R.homeward(map0, net, idx, g, true), any = R.homeward(map0, net, idx, g, false), by = new Map();
+        map0.ways.forEach((w, i) => { if (w.n && w.k.length && wState(w) === 'o') by.set(w.k[0], [...(by.get(w.k[0]) || []), i]); });
+        for (const [k, ways] of by) { const n = R.nodeAt(net, R.endOf(map0, ways)); if (n >= 0 && !easy[n]) exits.set(k, any[n] ? 'drag' : 'none'); }
+      }
+    }
+    return exits.get(key);
+  }
+  // Where a run goes after its trail: the closest chair or gondola from its end. Going back to the lift they just rode is its own button.
+  function onward(x) {
+    if (exitOf(x.key)) return null; const t = paris(), g = goal(), m = Math.max(max, R.RANK[x.d]); if (g < 0) return null;
+    const r = R.route(map0, net, { from: R.endOf(map0, x.ways), idx, toLifts: true, minutes: t.m, ignoreHours: true, max: m, noDrag: true }); if (!r.ok) return null;
+    const home1 = R.homeward(map0, net, idx, g, true), l = r.lifts.filter(v => { const q = map0.lifts[v.i], i = info(q.k); return !DRAG.test(q.t) && q.t !== 'magic_carpet' && home1[q.b] && !(i && i.to && t.m + x.minutes + v.minutes > R.mins(i.to) - 5); });
+    return l[0] ? l[0].i : null;
+  }
   const isTo = () => panel === 'to' || panel === 'col';
   // Open trails in reach without skiing anything harder than m, from the phone on the slopes, otherwise from the bottom of our gondola.
   function reach(m, drag) {
     const from = origin();
-    if (nearS !== S.read_at || Date.now() - nearAt > 60e3 || R.dist(nearFrom, from) > 25) { nearC = new Map(); nearAt = Date.now(); nearFrom = from; nearS = S.read_at; }
+    if (nearS !== S.read_at || Date.now() - nearAt > 60e3 || R.dist(nearFrom, from) > 25) { nearC = new Map(); nearAt = Date.now(); if (nearS !== S.read_at) exits = null; nearFrom = from; nearS = S.read_at; }
     const k = m + (drag ? 'd' : ''); if (!nearC.has(k)) { const t = paris(); nearC.set(k, R.route(map0, net, { from, idx, all: true, minutes: t.m, ignoreHours: night(t), max: m, noDrag: !drag })); }
     return nearC.get(k);
   }
@@ -435,55 +457,72 @@
   function nearby() {
     if (!S) return null;
     let r; for (const [m, d] of tries(1)) { r = reach(m, d); if (!r.ok || r.trails.length) break; }
-    return { up: !!(me && me.place === 'slopes'), why: r.ok ? r.late ? 'late' : 'none' : r.why, list: r.ok ? r.trails : [] };
+    return { up: !!(me && me.place === 'slopes'), why: r.ok ? r.late ? 'late' : 'none' : r.why, list: r.ok ? [...r.trails.filter(x => !exitOf(x.key)), ...r.trails.filter(x => exitOf(x.key))] : [] };
   }
   // Nearest open trail of one color. The way there stays on that color or easier whenever one exists.
   function nearest1(d) {
     if (!S) return { why: 'nostatus' };
     let why = 'none';
-    for (const [m, g] of tries(R.RANK[d])) {
+    const T = tries(R.RANK[d]), n1 = Math.max(R.RANK[d], max) - R.RANK[d] + 1, order = [...T.slice(0, n1).map(v => [...v, 0]), ...T.slice(0, n1).map(v => [...v, 1]), ...T.slice(n1).map(v => [...v, 0]), ...T.slice(n1).map(v => [...v, 1])];
+    for (const [m, g, poor] of order) {
       const r = reach(m, g); if (!r.ok) { why = r.why; break; } if (r.late) why = 'late';
-      const l = r.trails.filter(x => x.d === d), x = l.find(v => !v.on) || l[0];
-      if (x) { const q = m < 4 && !x.on && reach(4, false).ok && reach(4, false).trails.find(v => v.d === d && !v.on); return { x, m, quick: q && x.minutes - q.minutes >= 4 && harder(q) ? q : null }; }
+      const l = r.trails.filter(x => x.d === d && (poor || !exitOf(x.key))), x = l.find(v => !v.on || v.m < 60) || (poor ? l[0] : null);
+      if (x) { const q = m < 4 && !x.on && reach(4, false).ok && reach(4, false).trails.find(v => v.d === d && !v.on && !!exitOf(v.key) === !!exitOf(x.key)); return { x, m, quick: q && x.minutes - q.minutes >= 4 && harder(q) ? q : null }; }
     }
     return { why: why !== 'far' && !map0.ways.some(w => w.d === d && w.n && wState(w) === 'o') ? 'closed' : why };
   }
   const harder = x => x.steps.filter(s => s.t === 'ski' && R.RANK[s.d] > R.RANK[x.d]).sort((a, b) => R.RANK[b.d] - R.RANK[a.d] || b.L - a.L)[0];
   const CN = { V: 'Green', B: 'Blue', R: 'Red', N: 'Black' };
   const wayTo = w => { if (!S || !w.n || !w.k.length) return ''; const x = R.RANK[w.d] <= 4 && wayFor(w.k[0], w.d); return x && !x.on ? `<button class="btn" data-way="${esc(x.key)}" data-m="${R.RANK[x.d]}" data-d="${x.d}">Show me the way, ${Math.max(1, Math.round(x.minutes))} min</button>` : ''; };
-  const colorBar = () => `<p class="lab">Nearest open trail</p><div class="cols">${Object.keys(CN).map(d => { const f = S && nearest1(d); return `<button class="c${d} ${f && !f.x ? 'none' : ''}" data-col="${d}" aria-label="Nearest open ${CN[d].toLowerCase()} trail">${CN[d]}<small>${!f ? '…' : !f.x ? 'none' : f.x.on ? 'here' : Math.max(1, Math.round(f.x.minutes)) + ' min'}</small></button>`; }).join('')}</div>`;
+  const colorBar = () => `<p class="lab">Nearest open trail</p><div class="cols">${Object.keys(CN).map(d => { const f = S && nearest1(d); return `<button class="c${d} ${f && !f.x ? 'none' : ''}" data-col="${d}" aria-label="Nearest open ${CN[d].toLowerCase()} trail">${CN[d]}<small>${!f ? '…' : !f.x ? 'none' : f.x.on || f.x.m < 40 ? 'here' : Math.max(1, Math.round(f.x.minutes)) + ' min'}</small></button>`; }).join('')}</div>`;
   const far1 = x => { const l = x.steps.filter(s => s.t === 'lift').map(s => s.n); const mn = `${Math.max(1, Math.round(x.minutes))} min`; if (!(me && me.place === 'slopes') && l[0] === 'Grand Massif Express') return mn + (l[1] ? `, gondola, then ${l.slice(1).join(', then ')}` : ' up our gondola'); return mn + (l.length ? `, ride ${l.join(', then ')}` : `, ${m2(x.m)} away`); };
   function nearList() {
     const c = nearby(); if (!c) return '<h2>Getting the lift status…</h2>';
     const l = c.list.filter(x => !x.on);
     if (!l.length) return `<h2>No open trail in reach</h2><p>${c.why === 'late' ? 'The lifts have stopped for the day.' : c.why === 'far' ? 'You’re away from the marked trails.' : 'Nothing listed as open can be reached from here.'}</p>`;
-    return `<h2>${c.up ? 'Open trails nearest you' : 'Open trails nearest our gondola'}</h2><ul class="near">${l.slice(0, 6).map(x => `<li class="tap" data-to="${esc(x.key)}"><i class="dot ${x.d}"></i><div><strong>${esc(x.n)}</strong><span>${NAME[x.d].split(',')[0]}, ${esc(far1(x))}</span></div><em>›</em></li>`).join('')}</ul>`;
+    return `<h2>${c.up ? 'Open trails nearest you' : 'Open trails nearest our gondola'}</h2><ul class="near">${l.slice(0, 6).map(x => `<li class="tap" data-to="${esc(x.key)}"><i class="dot ${x.d}"></i><div><strong>${esc(x.n)}</strong><span>${NAME[x.d].split(',')[0]}, ${esc(far1(x))}${exitOf(x.key) ? '. Drag lift back' : ''}</span></div><em>›</em></li>`).join('')}</ul>`;
   }
   let full = false;
   const stopBack = () => { routing = false; plan = null; planFrom = null; G.route.clearLayers(); };
   // One step at a time, big enough to read with goggles on.
   function goCard(g) {
     const x = g.steps[0], C = d => CN[d] || 'Link', old = age() > 30 ? `Status is from ${when()}. Check the boards.` : '';
-    const mn = Math.max(1, Math.round(g.minutes)), title = g.back ? `Back to the gondola, ${mn} min` : g.on || g.at ? '' : `To ${g.x.n}, ${mn} min${me && me.place === 'slopes' ? '' : ' from the gondola base'}`;
+    const mn = Math.max(1, Math.round(g.minutes)), title = g.run ? g.x.loop ? `Loop back to ${g.lift.n}, ${mn} min` : `${g.x.n}, then on to ${g.lift.n}, ${mn} min` : g.back ? `Back to the gondola, ${mn} min` : g.on || g.at ? '' : `To ${g.x.n}, ${mn} min${me && me.place === 'slopes' ? '' : ' from the gondola base'}`;
     let dot, big, sub;
-    if (!x) [dot, big, sub] = g.back ? ['gondola', 'Ride the gondola down', ''] : [g.x.d, g.on ? `You’re on ${g.x.n}` : `You’re at ${g.x.n}`, `${C(g.x.d)}, ${m2(g.x.L)} long`];
+    if (g.run && !x) [dot, big, sub] = ['lift', `Ride ${g.lift.n}`, (i => i && i.to ? `Last ride ${i.to}` : LK[g.lift.t])(info(g.lift.k))];
+    else if (!x) [dot, big, sub] = g.back ? ['gondola', 'Ride the gondola down', ''] : [g.x.d, g.on ? `You’re on ${g.x.n}` : `You’re at ${g.x.n}`, `${C(g.x.d)}, ${m2(g.x.L)} long`];
     else if (x.t === 'ride') [dot, big, sub] = ['lift', `Stay on ${x.n}`, 'Get off at the top'];
     else if (x.t === 'ski') [dot, big, sub] = [x.d, x.n ? `Ski ${x.n}` : 'Follow the link', `${C(x.d)}, ${m2(x.L)}${x.unlisted ? ', check the signs' : ''}`];
     else if (x.t === 'lift') [dot, big, sub] = ['lift', `Ride ${x.n}`, x.to ? `Last ride ${x.to}` : LK[map0.lifts[x.l].t]];
-    else { const y = g.steps[1]; [dot, big, sub] = ['walk', 'Walk or glide', `${m2(x.L)} to ${y ? y.n || 'the next trail' : g.back ? 'the gondola' : g.x.n}`]; }
+    else { const y = g.steps[1]; [dot, big, sub] = ['walk', 'Walk or glide', `${m2(x.L)} to ${y ? y.n || 'the next trail' : g.back ? 'the gondola' : g.run ? g.lift.n : g.x.n}`]; }
     let warn = '';
     if (g.back) { const i = plan.goal >= 0 && info(map0.lifts[plan.goal].k), late = i && paris().m + plan.minutes > R.mins(i.to) - 15; warn = late ? `Go now, the last ride down is ${i.to}.` : dragIn(plan.steps) ? `Includes a drag lift, ${dragIn(plan.steps).n}. There’s no other open way.` : plan.goal === VER ? 'Your gondola is listed as closed. This goes to Vercland beside it.' : plan.used > plan.asked ? `Includes a ${['', 'green', 'blue', 'red', 'black'][plan.hardest]} trail. Nothing easier is open.` : old; }
-    else { const h = !g.on && harder(g.x), dl = !g.on && dragIn(g.x.steps); warn = dl ? `Includes a drag lift, ${dl.n}. There’s no other open way.${h ? ` Also a ${C(h.d).toLowerCase()} trail.` : ''}` : h ? `The way includes a ${C(h.d).toLowerCase()} trail${h.n ? ', ' + h.n : ''}.` : old; }
+    else if (g.run) { const h = harder({ d: g.x.d, steps: g.steps }); warn = h ? `The way includes a ${C(h.d).toLowerCase()} trail${h.n ? ', ' + h.n : ''}.` : old; }
+    else { const ex = exitOf(g.x.key), h = !g.on && harder(g.x), dl = !g.on && dragIn(g.x.steps); warn = dl ? `Includes a drag lift, ${dl.n}. There’s no other open way.${h ? ` Also a ${C(h.d).toLowerCase()} trail.` : ''}` : h ? `The way includes a ${C(h.d).toLowerCase()} trail${h.n ? ', ' + h.n : ''}.` : ex ? '' : old; if (ex) warn = (ex === 'drag' ? `${g.x.n} ends at a drag lift. That’s the only way back.` : `The map finds no open way back from the end of ${g.x.n}.`) + (warn ? ' ' + warn : ''); }
     return `${title ? `<p class="gt">${esc(title)}</p>` : ''}<div class="step"><i class="dot ${dot}"></i><div><strong>${esc(big)}</strong><span>${esc(sub)}</span></div></div>${warn ? `<p class="warnt gw"><b>${esc(warn)}</b></p>` : ''}`;
   }
+  const runList = g => `<h2>To ${esc(g.lift.n)}</h2><ul>${stepList(g.steps)}<li><i class="dot lift"></i><div><strong>Ride ${esc(g.lift.n)}</strong></div></li></ul><div class="safe">Signs, closed ropes and ski patrol come first.</div>`;
   const goBar = g => `<div class="gb">${g.steps.length || g.back ? `<button data-full>${full ? 'Hide steps' : 'All steps'}</button>` : ''}${g.back || mode === 'view' ? '' : '<button data-gondola>To the gondola</button>'}<button data-end class="end">End</button></div>`;
-  function openTo(p, a) { if (routing) stopBack(); panel = p; arg = a; pickT = null; full = false; drawTo(); render(); $('#body').scrollTop = 0; follow = true; buttons(); frame(true); }
+  function openTo(p, a) { if (routing) stopBack(); panel = p; arg = a; pickT = null; full = false; run = null; runTo = null; drawTo(); render(); $('#body').scrollTop = 0; follow = true; buttons(); frame(true); }
   function drawTo() {
     if (routing) return; G.route.clearLayers(); if (!isTo() || !S) { names(); pois(); return; }
     if (panel === 'to') pickT = (nearby()?.list || []).find(v => v.key === arg) || pickT;
     else if (colKey) { let f = colPick ? (reach(4, false).trails || []).find(v => v.key === colKey) : wayFor(colKey, colD); if (f) pickT = f; } // stays on the trail that was picked while they move
+    const x = pickT;
+    if (x && me && me.place === 'slopes' && !(ride && ride.up)) {
+      if (runTo == null && (x.on || x.m < 40)) runTo = onward(x) ?? -1;
+      if (runTo != null && runTo >= 0) { const m = Math.max(max, R.RANK[x.d]); let q = null; for (let v = m; v <= 4 && !(q && q.ok); v++) q = R.simple(map0, net, { from: me.p, idx, goal: runTo, bottom: true, minutes: paris().m, ignoreHours: true, max: v, noDrag: true, keep: run && run.r.favor }); run = q && q.ok ? { i: runTo, r: q } : null; }
+    }
     drawWay(); names(); pois();
   }
+  // At the top of a lift: the easiest open run back to its bottom.
+  function loop() {
+    if (!S || !me || me.place !== 'slopes' || ride || lastUp == null || R.dist(me.p, map0.lifts[lastUp].c.at(-1)) > 400) return null;
+    const i = info(map0.lifts[lastUp].k), t = paris().m;
+    for (let m = 1; m <= Math.max(2, max); m++) { const r = R.simple(map0, net, { from: me.p, idx, goal: lastUp, bottom: true, minutes: t, ignoreHours: true, max: m, noDrag: true }); if (r.ok) return i && i.to && t + r.minutes > R.mins(i.to) - 5 ? null : { i: lastUp, r }; }
+    return null;
+  }
+  const loopBtn = () => { const l = loop(); return l ? `<button class="btn loop" data-loop>Loop back to ${esc(map0.lifts[l.i].n)}<small>${['', 'Green', 'Blue', 'Red', 'Black'][l.r.hardest] || 'Green'}, ${Math.max(1, Math.round(l.r.minutes))} min</small></button>` : ''; };
   $('#go').onclick = () => {
     if (mode === 'view') { follow = true; panel = null; render(); return frame(true); }
     if (routing) { stopBack(); panel = null; render(); names(); pois(); if (me && follow) frame(true); return; }
@@ -495,7 +534,7 @@
   // ---------- panels ----------
   let panel = null, arg = null;
   function show(p, a) { if (p === 'share' && panel !== 'share') { draft.msg = p === panel ? draft.msg : draft.msg; draft.edit = false; draft.name = P.name; draft.pick = P.emoji; loadEmojis(); } if (panel === p && a === arg && a == null) return close(); panel = p; arg = a; render(); $('#body').scrollTop = 0; if (p === 'trail' || p === 'lift') { unfollow(); const c = (p === 'trail' ? map0.ways : map0.lifts)[a].c; const b = L.latLngBounds(ll(c)); if (!map.getBounds().contains(b.getCenter()) || map.getZoom() < 13.5) map.flyToBounds(b, { paddingTopLeft: [30, 90], paddingBottomRight: [30, $('#sheet').offsetHeight + 20], maxZoom: 15.5, duration: 0.6 }); } }
-  function close() { const was = panel; panel = null; const w = was === 'to' || was === 'col'; if (w) { drawTo(); pickT = null; colKey = null; } render(); if (w && me && follow) frame(true); }
+  function close() { const was = panel; panel = null; const w = was === 'to' || was === 'col'; if (w) { drawTo(); pickT = null; colKey = null; run = null; runTo = null; } render(); if (w && me && follow) frame(true); }
   document.querySelectorAll('#bar [data-p]').forEach(b => b.onclick = () => show(b.dataset.p));
   const X = '<button class="x" data-x aria-label="Close">✕</button>';
   const TAG = { o: 'Open', c: 'Closed', p: 'Partly open', r: 'Reserved', s: 'Opening later', u: 'Not listed' };
@@ -532,7 +571,7 @@
       if (me.place === 'valley') where = `You’re in the valley, ${m2(R.dist(me.p, BASE))} from the gondola base.`;
       else if (n && n.d < 40 + me.acc / 2) { const w = (n.kind === 'way' ? map0.ways : map0.lifts)[n.i]; where = w.n ? `You’re ${n.kind === 'way' ? 'on' : 'at'} ${esc(w.n)}${n.kind === 'way' ? ` <span class="mute">(${NAME[w.d].split(',')[0].toLowerCase()})</span>` : ''}` : ''; }
       const others = people.filter(x => !(P.on && x.e === P.emoji)).length;
-      return `${where ? `<p class="here">${where}</p>` : ''}${colorBar()}${nearList()}${facts()}${others ? `<p class="mute">${others === 1 ? '1 other person is' : others + ' others are'} sharing on the map.</p>` : ''}`;
+      return `${where ? `<p class="here">${where}</p>` : ''}${loopBtn()}${colorBar()}${nearList()}${facts()}${others ? `<p class="mute">${others === 1 ? '1 other person is' : others + ' others are'} sharing on the map.</p>` : ''}`;
     },
     share() {
       const err = draft.msg ? `<p class="warnt"><b>${esc(draft.msg)}</b></p>` : '';
@@ -586,20 +625,20 @@
       <p class="mute">Status: <a href="https://bulletin.lumiplan.pro/displayAll.php?lang=fr&region=alpes&pays=france&station=grand-massif" target="_blank" rel="noopener">resort bulletin</a>. Trails and lifts © OpenStreetMap contributors. Background © IGN. Not an official resort map.</p>`;
     },
     col() {
-      if (pickT && colKey) return HTML.to();
+      if (pickT && (colKey || pickT.loop)) return HTML.to();
       const c = CN[arg].toLowerCase(), why = S ? nearest1(arg).why : 'nostatus';
       return X + `<h2><i class="dot ${arg}"></i> No ${c} trail to ski right now</h2><p>${why === 'nostatus' ? 'This phone hasn’t reached the resort’s status yet. It keeps trying.' : why === 'closed' ? `The resort lists no ${c} trail as fully open.` : why === 'late' ? `The lifts you need for a ${c} trail have stopped for the day.` : why === 'far' ? 'You’re away from the marked trails. Go back to one if it’s safe and try again.' : `A ${c} trail is open somewhere, but not in reach from here on open lifts and trails.`}</p>`;
     },
     to() {
       const x = pickT; if (!x) return X + '<h2>That trail isn’t in reach any more</h2>';
-      return X + `<h2><i class="dot ${x.d}"></i> ${esc(x.n)}</h2><p><b>${NAME[x.d]}</b>, ${m2(x.L)} long. ${x.on ? 'You’re on it.' : `About ${Math.max(1, Math.round(x.minutes))} min to its start.`}</p>${!x.on && harder(x) ? `<p class="warnt"><b>Before you go: the way there includes a ${CN[harder(x).d]?.toLowerCase() || 'harder'} trail${harder(x).n ? ', ' + esc(harder(x).n) : ''}.${panel === 'col' && colMax > R.RANK[x.d] && !colPick ? '' : ''}</b></p>` : ''}${x.on ? '' : `<h3>${me && me.place === 'slopes' ? 'How to get there' : 'From the bottom of our gondola'}</h3>${dragIn(x.steps) ? '<p class="warnt"><b>Includes a drag lift. There’s no other open way.</b></p>' : ''}<ul>${stepList(x.steps)}<li><i class="dot ${x.d}"></i><div><strong>Start of ${esc(x.n)}</strong></div></li></ul>`}${panel === 'col' && colQuick ? `<button class="btn soft" data-quick>Quicker way: ${Math.max(1, Math.round(colQuick.minutes))} min, but it includes a ${CN[harder(colQuick).d].toLowerCase()} trail</button>` : ''}<div class="safe">Signs, closed ropes and ski patrol come first.</div>`;
+      return X + `<h2><i class="dot ${x.d}"></i> ${esc(x.n)}</h2><p><b>${NAME[x.d]}</b>, ${m2(x.L)} long. ${x.on ? 'You’re on it.' : `About ${Math.max(1, Math.round(x.minutes))} min to its start.`}</p>${!x.on && harder(x) ? `<p class="warnt"><b>Before you go: the way there includes a ${CN[harder(x).d]?.toLowerCase() || 'harder'} trail${harder(x).n ? ', ' + esc(harder(x).n) : ''}.${panel === 'col' && colMax > R.RANK[x.d] && !colPick ? '' : ''}</b></p>` : ''}${x.on ? '' : `<h3>${me && me.place === 'slopes' ? 'How to get there' : 'From the bottom of our gondola'}</h3>${dragIn(x.steps) ? '<p class="warnt"><b>Includes a drag lift. There’s no other open way.</b></p>' : ''}<ul>${stepList(x.steps)}<li><i class="dot ${x.d}"></i><div><strong>Start of ${esc(x.n)}</strong></div></li></ul>`}${exitOf(x.key) ? `<p class="warnt"><b>${exitOf(x.key) === 'drag' ? 'It ends at a drag lift. That’s the only way back.' : 'The map finds no open way back from its end.'}</b></p>` : (o => o != null ? `<p>From its end, the way leads on to ${esc(map0.lifts[o].n)}.</p>` : '')(onward(x))}${panel === 'col' && colQuick ? `<button class="btn soft" data-quick>Quicker way: ${Math.max(1, Math.round(colQuick.minutes))} min, but it includes a ${CN[harder(colQuick).d].toLowerCase()} trail</button>` : ''}<div class="safe">Signs, closed ropes and ski patrol come first.</div>`;
     },
     trail(i) { const w = map0.ways[i], s = wState(w), x = info(w.k); return X + `<h2>${esc(w.n || 'Link between trails')}</h2><p>${NAME[w.d]}, ${m2(map0.ways.filter(v => v.n && v.n === w.n && v.k[0] === w.k[0]).reduce((a, v) => a + v.L, 0) || w.L)} ${tag(s)}</p>${x && x.msg ? `<p>${esc(note(x))}</p>` : ''}${s === 'p' && !(x && x.msg) ? '<p>One half is open and the other is closed. The resort doesn’t say where it splits, so check the signs.</p>' : ''}${s === 'u' ? '<p>The resort gives no status for this bit.</p>' : ''}${wayTo(w)}`; },
     lift(i) { const l = map0.lifts[i], s = R.stateOf(l.k, idx); return X + `<h2>${esc(l.n)}</h2><p>${LK[l.t]}, ${m2(l.L)}, up to ${Math.round(l.c.at(-1)[2] / 10) * 10} m ${tag(s)}</p><p>${esc(liftLine(l))}</p>`; },
     place(p) { return X + `<h2>${esc(p.n || { wc: 'Toilets', aid: 'Ski patrol post', food: 'Food' }[p.t])}</h2><p>${{ food: 'Restaurant or bar. Check that it’s open.', wc: 'Public toilets', aid: 'First aid. In an emergency call 112.' }[p.t]}${me && inArea() ? ` ${m2(R.dist(me.p, p.p))} from you in a straight line.` : ''}</p>`; },
   };
   function render() {
-    const b = $('#body'), y = b.scrollTop, g = nav(), html = g && !(routing && panel) ? (full ? (g.back ? HTML.route() : HTML[panel](arg)).replace(X, '') : goCard(g)) + goBar(g) : panel ? HTML[panel](arg) : routing ? HTML.route() : HTML.home();
+    const b = $('#body'), y = b.scrollTop, g = nav(), html = g && !(routing && panel) ? (full ? (g.back ? HTML.route() : g.run ? runList(g) : HTML[panel](arg)).replace(X, '') : goCard(g)) + goBar(g) : panel ? HTML[panel](arg) : routing ? HTML.route() : HTML.home();
     if (b._h !== html) { b.innerHTML = html; b._h = html; b.scrollTop = y; }
     if (panel === 'share' && !starting) paintForm();
     buttons();
@@ -618,6 +657,10 @@
     if (t = q('[data-max]')) { max = +t.dataset.max; store.set('max', max); return reroute(true); }
     if (t = q('[data-to]')) return openTo('to', t.dataset.to);
     if (t = q('[data-col]')) { const f = nearest1(t.dataset.col); colKey = f.x ? f.x.key : null; colMax = f.m; colQuick = f.quick || null; colPick = false; colD = t.dataset.col; return openTo('col', colD); }
+    if (q('[data-loop]')) {
+      const l = loop(); if (!l) return render(); openTo('col', 'B'); colKey = null; colQuick = null;
+      pickT = { loop: true, n: 'Loop', d: ['V', 'V', 'B', 'R', 'N'][l.r.hardest], key: '', ways: [], steps: [], line: l.r.line, minutes: 0, m: 0, L: 0, on: true }; runTo = l.i; drawTo(); render(); return frame(true);
+    }
     if (q('[data-full]')) { full = !full; render(); $('#body').scrollTop = 0; return follow && frame(true); }
     if (q('[data-end]')) return routing ? $('#go').onclick() : close();
     if (q('[data-gondola]')) return $('#go').onclick();
@@ -641,7 +684,7 @@
   setInterval(() => { if (!document.hidden) refresh(); }, 20e3);
   setInterval(() => { if (document.hidden) return; head(); if (me) paintMe(); if (!panel || panel === 'bus') render(); }, 30e3);
   // A newer version of this page loads by itself when someone comes back to it, never in the middle of something.
-  const APP = '7'; let newer = false;
+  const APP = '8'; let newer = false;
   const fresh = async () => { try { const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim(); newer = /^\d+$/.test(v) && +v > +APP && sessionStorage.getItem('ski.tried') !== v; if (newer) { newer = v; navigator.serviceWorker?.getRegistration().then(g => g && g.update()).catch(() => { }); } } catch { } };
   const swap = async () => { await fresh(); if (!newer || routing || starting || panel || document.hidden) return; try { sessionStorage.setItem('ski.tried', newer); } catch { return; } location.reload(); };
   const wake = () => { if (document.hidden) { if (Date.now() - P.sent > 8e3) beat(true, true); return; } refresh(); look(); swap(); if (watch != null) locate(false); };

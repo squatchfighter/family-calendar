@@ -92,7 +92,7 @@
     const { nodes, edges } = net, N = nodes.length, idx = opts.idx, max = opts.max || 4;
     const wState = map.ways.map(w => stateOf(w.k, idx)), lState = map.lifts.map(l => stateOf(l.k, idx));
     const lInfo = map.lifts.map(l => l.k.map(k => idx.get(k)).find(Boolean));
-    const goal = opts.all ? -1 : map.lifts[opts.goal].b;
+    const goal = opts.all || opts.toLifts ? -1 : opts.bottom ? map.lifts[opts.goal].a : map.lifts[opts.goal].b;
     const cost = new Float64Array(N).fill(Infinity), time = new Float64Array(N).fill(Infinity), prev = new Array(N).fill(null), done = new Uint8Array(N);
     const near = nearest(map, opts.from), fromZ = opts.z ?? (near && near.d < 60 ? near.z : null);
     const reach = Math.max(120, Math.min(600, (near ? near.d : 1e9) + 80));
@@ -124,10 +124,10 @@
         if (e.t === 'ski') {
           const w = map.ways[e.w], s = wState[e.w], r = RANK[w.d];
           if (s === 'u') { if (w.L > UNLISTED_MAX || w.d === 'F' || r > max) continue; } else if (s !== 'o' || r > max) continue;
-          dt = e.L / (e.back ? 1 : SPEED[w.d]); dc = dt * (s === 'u' ? 1.6 : r === 4 ? 2.2 : r === 3 ? 1.25 : 1);
+          dt = e.L / (e.back ? 1 : SPEED[w.d]); dc = dt * (s === 'u' ? 1.6 : r === 4 ? 2.2 : r === 3 ? 1.25 : 1) * (opts.favor && w.n === opts.favor ? 0.45 : 1);
         } else if (e.t === 'walk') { dt = e.L / 0.9; dc = dt * 1.6; }
         else {
-          if (e.t === 'down' && e.l !== opts.goal && !opts.downloads) continue;
+          if (e.t === 'down' && (e.l !== opts.goal || opts.bottom) && !opts.downloads) continue;
           if (lState[e.l] !== 'o' || (opts.noDrag && /^(platter|drag_lift)$/.test(map.lifts[e.l].t))) continue;
           const inf = lInfo[e.l], arrive = opts.minutes + time[u] / 60;
           let wait = WAIT;
@@ -137,6 +137,7 @@
         const c = cost[u] + dc; if (c < cost[e.to]) { push(c, e.to); cost[e.to] = c; time[e.to] = time[u] + dt; prev[e.to] = { from: u, e }; }
       }
     }
+    if (opts.toLifts) return { ok: true, lifts: map.lifts.map((l, i) => ({ i, minutes: time[l.a] / 60, cost: cost[l.a] })).filter(x => x.cost < Infinity && lState[x.i] === 'o').sort((a, b) => a.cost - b.cost) };
     if (opts.all) return { ok: true, near, late, trails: reachable(map, net, wState, near, cost, time, prev, trace) };
     if (cost[goal] === Infinity) return { ok: false, why: late ? 'late' : 'none', near };
     return { ok: true, ...trace(goal), near };
@@ -161,6 +162,27 @@
     return { steps: tidy(steps), line, minutes: time[end] / 60, hardest };
     }
   }
+
+  // Fewer changes of trail are easier to follow than the last minute saved.
+  function simple(map, net, opts) {
+    let best = route(map, net, opts); if (!best.ok) return best;
+    const score = r => r.minutes + 1.5 * r.steps.length + 3 * r.hardest - (r.favor && r.favor === opts.keep ? 3 : 0), here = best.near && best.near.kind === 'way' && map.ways[best.near.i].n;
+    for (const n of new Set([opts.keep, here, ...best.steps.filter(x => x.t === 'ski').map(x => x.n)])) if (n) { const r = route(map, net, { ...opts, favor: n }); if (r.ok) { r.favor = n; if (score(r) < score(best)) best = r; } }
+    return best;
+  }
+  // Which points still have an open way to the top of a gondola down. Walks the network backwards from there.
+  function homeward(map, net, idx, goal, noDrag) {
+    const { nodes, edges } = net, back = nodes.map(() => []), ok = new Uint8Array(nodes.length);
+    const w = map.ways.map(x => stateOf(x.k, idx)), l = map.lifts.map(x => stateOf(x.k, idx) === 'o' && !(noDrag && /^(platter|drag_lift)$/.test(x.t)));
+    edges.forEach((es, u) => { for (const e of es) {
+      if (e.t === 'ski') { const x = map.ways[e.w], s = w[e.w]; if (s === 'u' ? x.L > UNLISTED_MAX || x.d === 'F' : s !== 'o') continue; } else if (e.t === 'down') continue; else if (e.t === 'lift' && !l[e.l]) continue;
+      back[e.to].push(u);
+    } });
+    const q = [map.lifts[goal].b]; ok[q[0]] = 1; while (q.length) for (const u of back[q.pop()]) if (!ok[u]) { ok[u] = 1; q.push(u); }
+    return ok;
+  }
+  const endOf = (map, ways) => ways.map(i => map.ways[i].c.at(-1)).sort((a, b) => (a[2] ?? 0) - (b[2] ?? 0))[0];
+  const nodeAt = (net, p) => net.nodes.findIndex(n => n.lift === undefined && n.p[0] === p[0] && n.p[1] === p[1]);
 
   // Every open named trail that can be reached on open lifts and trails, quickest first.
   // The way in is the quickest point in the upper third of the trail.
@@ -189,7 +211,8 @@
       if (last && s.t === 'ski' && last.t === 'ski' && last.n === s.n && last.d === s.d) { last.L += s.L; last.line = last.line.concat(s.line); continue; }
       out.push(s);
     }
+    if (out.length > 1 && out[0].t === 'ski' && out[1].t === 'ski' && out[0].L < 60) out.shift();
     return out;
   }
-  return { build, route, nearest, stateOf, index, keyOf, dist, RANK, mins };
+  return { build, simple, homeward, endOf, nodeAt, route, nearest, stateOf, index, keyOf, dist, RANK, mins };
 });
