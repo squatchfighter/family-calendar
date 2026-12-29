@@ -3,9 +3,9 @@
   "daysAhead": 90,
   "lock": false,
   "home": {
-    "lat": 49.5132524,
-    "lon": 7.5815518,
-    "note": "Gartenstrasse 33, 66879 Kollweiler"
+    "lat": 49.5158,
+    "lon": 7.5844,
+    "note": "Village center, on purpose: this file is public"
   },
   "people": [
     {
