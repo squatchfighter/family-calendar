@@ -9,6 +9,7 @@
   const SPEED = { V: 3.5, B: 4.5, R: 4.5, N: 3.5, '': 3, F: 2 };
   const LIFT_SPEED = { gondola: 5, chair_lift: 3.5, platter: 2.8, drag_lift: 2.8, magic_carpet: 0.7 };
   const WAIT = 240;                      // seconds in line at each lift (holiday week guess)
+  const RUSH = 60;                       // the same with hardly any line, seconds
   const SWITCH = 75;                     // what changing to another named trail counts for, seconds
   const TIGHT = 10;                      // a lift this close to its last ride, minutes, loses to one beside it that runs longer
   const UNLISTED_MAX = 420;              // longest unnamed link the route may use, metres
@@ -89,7 +90,7 @@
     return best;
   }
 
-  // opts: { from:[lat,lon], idx, goal: lift index, minutes: minutes after midnight, max: 1..4, ignoreHours }
+  // opts: { from:[lat,lon], idx, goal: lift index, minutes: minutes after midnight, max: 1..4, ignoreHours, rush: hardly any line at the lifts, for when time is nearly up }
   function route(map, net, opts) {
     if (opts.all || opts.toLifts) opts = { ...opts, plain: true };
     const { nodes, edges } = net, N = nodes.length, idx = opts.idx, max = opts.max || 4;
@@ -134,8 +135,8 @@
           if (e.t === 'down' && (e.l !== opts.goal || opts.bottom) && !opts.downloads) continue;
           if (lState[e.l] !== 'o' || (opts.noDrag && /^(platter|drag_lift)$/.test(map.lifts[e.l].t))) continue;
           const inf = lInfo[e.l], arrive = opts.minutes + time[u] / 60;
-          let wait = WAIT, tight = 0;
-          if (!opts.ignoreHours && inf) { const to = mins(inf.to), fr = mins(inf.from); if (to != null && arrive > to - 2) { late = true; continue; } if (to != null && !opts.plain && arrive > to - TIGHT && e.l !== opts.goal) tight = 240; if (fr != null && arrive < fr) wait = Math.max(WAIT, (fr - arrive) * 60); }
+          const line = opts.rush ? RUSH : WAIT; let wait = line, tight = 0;
+          if (!opts.ignoreHours && inf) { const to = mins(inf.to), fr = mins(inf.from); if (to != null && arrive > to - (opts.rush ? 0 : 2)) { late = true; continue; } if (to != null && !opts.plain && arrive > to - TIGHT && e.l !== opts.goal) tight = 240; if (fr != null && arrive < fr) wait = Math.max(line, (fr - arrive) * 60); }
           dt = wait + e.L / LIFT_SPEED[map.lifts[e.l].t]; dc = dt + 60 + tight + (e.l === opts.shy ? 300 : 0); // a lift they'd rather skip, still used when nothing else goes
         }
         const c = cost[u] + dc; if (c < cost[e.to]) { push(c, e.to); cost[e.to] = c; time[e.to] = time[u] + dt; on[e.to] = nm; far[e.to] = nm && nm === on[u] ? far[u] + (e.t === 'ski' ? e.L : 0) : e.L; prev[e.to] = { from: u, e }; }
