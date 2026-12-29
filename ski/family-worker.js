@@ -25,7 +25,7 @@ export default {
     let b; try { b = JSON.parse(text); } catch { return out({ error: 'json' }, 400); }
     if (!b || !/^[0-9a-f]{32}$/.test(b.id || '')) return out({ error: 'id' }, 400);
     const r = path === '/emojis' ? await box.emojis(b.id)
-      : path === '/claim' ? await box.claim(b.id, String(b.emoji || ''), b.code == null ? null : String(b.code), b.mine === true)
+      : path === '/claim' ? await box.claim(b.id, String(b.emoji || ''), b.code == null ? null : String(b.code), b.mine === true, b.sure === true)
       : path === '/here' ? await box.here(b.id, String(b.data || ''))
       : path === '/stop' ? await box.stop(b.id) : null;
     return r ? out(r, r.status || 200) : out({ error: 'path' }, 404);
@@ -45,13 +45,14 @@ export class Family extends DurableObject {
   }
   // free: held by a phone that has been quiet for 10 minutes, so a phone that started over can take it back without the code
   emojis(id) { return { all: EMOJI, free: this.q('SELECT emoji FROM phone WHERE id <> ? AND (at IS NULL OR at < ?)', id, Date.now() - QUIET).map(r => r.emoji), taken: this.q('SELECT emoji FROM phone WHERE id <> ?', id).map(r => r.emoji), mine: this.q('SELECT emoji, code FROM phone WHERE id = ?', id)[0] || null }; }
-  claim(id, emoji, code, own) {
+  // sure: the person saw the name on that spot and said it is theirs, so there is no wait. The other phone is told, and can take it back.
+  claim(id, emoji, code, own, sure) {
     if (!EMOJI.includes(emoji)) return { error: 'emoji', status: 400 };
     const now = Date.now(), holder = this.q('SELECT * FROM phone WHERE emoji = ?', emoji)[0], mine = this.q('SELECT * FROM phone WHERE id = ?', id)[0];
     if (holder && holder.id === id) return { emoji, code: holder.code };
     if (holder) {
       const move = () => this.ctx.storage.transactionSync(() => { this.q('DELETE FROM phone WHERE id = ?', id); this.q('UPDATE phone SET id = ?, tries = 0 WHERE emoji = ?', id, emoji); });
-      if (own && code == null) { if (holder.at != null && now - holder.at < QUIET) return { error: 'busy', status: 409 }; move(); return { emoji, code: holder.code }; }
+      if (own && code == null) { if (!sure && holder.at != null && now - holder.at < QUIET) return { error: 'busy', status: 409 }; move(); return { emoji, code: holder.code }; }
       if (code == null) return { error: 'taken', status: 409 };
       const tries = now - holder.tried > 3600e3 ? 0 : holder.tries;
       if (tries >= 5) return { error: 'wait', status: 429 };
