@@ -659,7 +659,7 @@
     const m = paris().m;
     if (me.place === 'slopes') {
       plan = toVillage && villageWay(m); if (!plan) { toVillage = false; plan = wayHome(m); if (plan.ok) homeKeep = plan.favor || null; }
-      if (!plan.village && (plan.shut || plan.rush || /^(late|none|gondola)$/.test(plan.why))) plan.out = villageWay(m);
+      if (!plan.village && (plan.shut || /^(late|none|gondola)$/.test(plan.why))) plan.out = villageWay(m);
     } else plan = { ok: false, why: me.place };
     drawWay();
     render(); names(); if (follow) frame(!!force);
