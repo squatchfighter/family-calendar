@@ -863,7 +863,9 @@
     if (Date.now() - lastFit < 900 || Date.now() - spotPan < 300) return;
     const q = map.latLngToContainerPoint(p), s = map.getSize(), low = s.y - (innerWidth >= 700 ? 0 : $('#sheet').offsetHeight), left = innerWidth >= 700 ? 410 : 0;
     if (q.x > left + 20 && q.x < s.x - 20 && q.y > 70 && q.y < low - 20) return;
-    unfollow(); spotPan = Date.now(); map.panBy([q.x - (left + s.x) / 2, q.y - (70 + low) / 2], { duration: 0.25 });
+    unfollow(); spotPan = Date.now();
+    const z = Math.max(map.getZoom(), 12.5); // a very long trail starts so far out that the map's edge would stop the move
+    map.setView(map.unproject(map.project(p, z).add([-left / 2, (s.y - 70 - low) / 2]), z), z, { animate: true, duration: 0.25 });
   }
   const dropSpot = () => { if (mark && !document.querySelector('#body .prof .cur:not([hidden])')) { mark.remove(); mark = null; } };
   // Slide a finger along the side view: the height and slope right there.
