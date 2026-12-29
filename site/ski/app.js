@@ -97,6 +97,35 @@
   map.on('zoomend', levels);
   const wState = w => R.stateOf(w.k, idx), info = k => k.map(x => idx.get(x)).find(Boolean);
 
+  // ---------- which way it goes ----------
+  // Small arrowheads along a line, in the order of its points: trails are stored the way they're skied, lifts bottom to top.
+  // They're drawn on the map's own canvas, at the same spots however the map is moved. From afar only the lifts get them: on thin lines the gaps would look like "partly open".
+  map.createPane('chev').style.zIndex = 455; map.getPane('chev').style.pointerEvents = 'none'; const chevR = L.canvas({ pane: 'chev', padding: 0.3 });
+  const Chev = L.Polyline.extend({
+    options: { interactive: false, noClip: true, smoothFactor: 0, weight: 20 },
+    _updatePath() {
+      const r = this._renderer, o = this.options, z = this._map.getZoom(); if (!r._drawing || !this._rings.length || z < (o.from || 0)) return;
+      const far = z < 12.75, k = o.big ? 5.5 : z < 12.75 ? 3 : z < 13.5 ? 3.6 : z < 14.5 ? 4.3 : z < 15.5 ? 5 : 5.8, gap = o.big ? 46 : far ? 80 : z < 14.5 ? 66 : 84, min = o.big ? 16 : far ? 44 : 22, x = r._ctx;
+      x.save(); x.lineCap = x.lineJoin = 'round'; x.setLineDash([]);
+      for (const c of this._rings) {
+        const at = [0]; for (let i = 1; i < c.length; i++) at.push(at[i - 1] + c[i].distanceTo(c[i - 1]));
+        const len = at.at(-1); if (len < min) continue; const n = Math.max(1, Math.round(len / gap));
+        const spot = d => { d = Math.max(0, Math.min(len, d)); let i = 1; while (i < c.length - 1 && at[i] < d) i++; const f = (d - at[i - 1]) / (at[i] - at[i - 1] || 1); return [c[i - 1].x + (c[i].x - c[i - 1].x) * f, c[i - 1].y + (c[i].y - c[i - 1].y) * f]; };
+        for (let j = 0; j < n; j++) {
+          const d = len * (j + 0.5) / n, p = spot(d); if (!r._bounds.contains(p)) continue;
+          const a = spot(d - k), b = spot(d + k), t = Math.atan2(b[1] - a[1], b[0] - a[0]);
+          x.save(); x.translate(p[0], p[1]); x.rotate(t); x.beginPath();
+          // Both ways: two arrowheads back to back.
+          for (const [s, m] of o.both ? [[1, k * 1.7], [-1, k * 1.7]] : [[1, k * 0.45]]) { x.moveTo(s * (m - k * 0.9), -k); x.lineTo(s * m, 0); x.lineTo(s * (m - k * 0.9), k); }
+          if (o.halo) { x.strokeStyle = o.halo; x.lineWidth = k * 0.5 + 2.6; x.stroke(); } x.strokeStyle = o.color; x.lineWidth = Math.max(1.6, k * 0.5); x.stroke(); x.restore();
+        }
+      }
+      x.restore();
+    } });
+  const chev = (c, o, g) => new Chev(ll(c), o).addTo(g);
+  // A one-way link drawn uphill may be drawn the wrong way round, so it gets no arrowheads.
+  const unsure = w => !w.w2 && w.c[0][2] != null && w.c.at(-1)[2] - w.c[0][2] > 8;
+
   // ---------- steepness filter ----------
   // Goes by the steepest 300 m of a trail (far, from ski/build-heights.mjs), so one short dip doesn't hide it. 0 shows every trail.
   const LIMITS = [30, 25, 20], hasFar = (map0.runs || []).some(r => r.far !== undefined);
@@ -127,6 +156,8 @@
       if (s === 'o') { put(G.lift, l.c, { color: '#3b2a00', opacity: 0.85 }, 1); put(G.lift, l.c, { color: '#ffb400' }, 0.55, tap); }
       else put(G.lift, l.c, { color: '#6d7888', opacity: 0.8, dashArray: '7 6' }, 0.4, tap);
     });
+    for (const w of map0.ways) { const s = wState(w); if (unsure(w) || tooSteep(w) || (s === 'u' && w.d === 'F')) continue; chev(w.c, { color: s === 'c' || s === 's' ? '#7f8b9d' : COL[w.d], halo: '#fff', both: !!w.w2, from: s === 'c' || s === 's' ? 13.5 : 12.75 }, s === 'c' || s === 's' ? G.off : G.on); }
+    for (const l of map0.lifts) { const o = R.stateOf(l.k, idx) === 'o'; chev(l.c, { color: o ? '#3b2a00' : '#6d7888', halo: o ? '#ffb400' : '#fff', both: !!l.dn, from: o ? 0 : 13.5 }, G.lift); }
     widths(); names(); pois();
   }
   // Heights go wherever the names leave room: the tops of lifts first, then the contour lines.
@@ -612,20 +643,22 @@
     if (panel !== 'trail') return null; const w = map0.ways[arg];
     return { n: w.n, d: w.d, ways: map0.ways.map((v, i) => i === arg || (w.n && v.n === w.n && v.d === w.d && (!w.k.length || v.k[0] === w.k[0])) ? i : -1).filter(i => i >= 0) };
   }
+  const onTop = { renderer: chevR, pane: 'chev', big: true }, onTrail = d => ({ ...onTop, color: '#fff', halo: COL[d] }), onLift = { ...onTop, color: '#3b2a00', halo: '#ffb400' };
   function drawWay() {
     G.route.clearLayers(); const g = nav(), pk = picked();
     if (pk) {
       const put = (c, o) => L.polyline(ll(c), { renderer: wayR, pane: 'way', interactive: false, lineCap: 'round', lineJoin: 'round', ...o }).addTo(G.route), cs = pk.lift ? [pk.lift.c] : pk.ways.map(i => map0.ways[i].c), off = pk.lift ? R.stateOf(pk.lift.k, idx) !== 'o' : !/[opr]/.test(wState(map0.ways[arg]));
       for (const c of cs) put(c, { color: '#fff', weight: 11.5 }); for (const c of cs) put(c, { color: pk.lift ? '#ffb400' : COL[pk.d], weight: 7, dashArray: off ? '2 11' : null });
+      if (pk.lift) chev(pk.lift.c, { ...onLift, both: !!pk.lift.dn }, G.route); else for (const i of pk.ways) if (!unsure(map0.ways[i])) chev(map0.ways[i].c, { ...(off ? { ...onLift, halo: '#fff' } : onTrail(pk.d)), both: !!map0.ways[i].w2 }, G.route);
       return;
     }
     if (!g) return;
     const put = (c, o) => L.polyline(ll(c), { renderer: wayR, pane: 'way', interactive: false, lineCap: 'round', lineJoin: 'round', ...o }).addTo(G.route);
-    if (g.x) { for (const i of g.ways) put(map0.ways[i].c, { color: '#fff', weight: 11.5 }); for (const i of g.ways) put(map0.ways[i].c, { color: COL[g.x.d], weight: 7.5 }); }
+    if (g.x) { for (const i of g.ways) put(map0.ways[i].c, { color: '#fff', weight: 11.5 }); for (const i of g.ways) put(map0.ways[i].c, { color: COL[g.x.d], weight: 7.5 }); for (const i of g.ways) if (!unsure(map0.ways[i])) chev(map0.ways[i].c, { ...onTrail(g.x.d), both: !!map0.ways[i].w2 }, G.route); }
     const there = g.x && !g.run && !g.x.place; // the way to a trail is purple, so it can't be mistaken for the trail
     if (g.steps.length && g.line.length > 1) {
       if (!there) put(g.line, { color: '#0f2747', weight: 14 }); put(g.line, { color: '#fff', weight: there ? 9.5 : 11 }); if (there) put(g.line, { color: '#c316c9', weight: 2.2, opacity: 0.6 });
-      for (const x of g.steps) { const lift = x.t !== 'ski' && x.t !== 'walk'; put(x.line, { color: lift ? '#ffb400' : x.t === 'walk' ? '#5a6880' : there ? '#c316c9' : COL[x.d], weight: there ? 5.2 : 7.6, dashArray: lift ? '1 11' : x.t === 'walk' ? '1 10' : null }); }
+      for (const x of g.steps) { const lift = x.t !== 'ski' && x.t !== 'walk'; put(x.line, { color: lift ? '#ffb400' : x.t === 'walk' ? '#5a6880' : there ? '#c316c9' : COL[x.d], weight: there ? 5.2 : 7.6, dashArray: lift ? '1 11' : x.t === 'walk' ? '1 10' : null }); chev(x.line, lift ? onLift : { ...onTrail(x.d), ...(x.t === 'walk' ? { halo: '#5a6880' } : there ? { halo: '#c316c9' } : {}) }, G.route); }
     }
     if (g.steps.length) L.marker([g.end[0], g.end[1]], { interactive: false, zIndexOffset: 950, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="pin dest"><b>${g.back ? 'Gondola down' : g.run ? esc(g.lift.n) : g.x.place ? (g.x.place.who && !g.x.gap ? pic(g.x.place.who) + ' ' : '') + esc(pinName(g.x)) : 'Start of ' + esc(g.x.n)}</b></div>` }) }).addTo(G.route);
   }
@@ -978,7 +1011,7 @@
       const SKY = { 'Soleil': 'Sunny', 'Très nuageux, courtes éclaircies': 'Mostly cloudy', 'Nuageux': 'Cloudy', 'Couvert': 'Overcast', 'Neige': 'Snow', 'Averses de neige': 'Snow showers', 'Pluie': 'Rain', 'Brouillard': 'Fog' };
       const w = S && S.weather.filter(x => /^(TETE DES SAIX|PLATEAU DES SAIX)/.test(x.place)), f = c => `${c}°C (${Math.round(c * 9 / 5 + 32)}°F)`;
       return X + `<h2>Good to know</h2>${w && w.length ? `<h3>Weather from the resort</h3><ul>${w.map(x => `<li><div><strong>${/^TETE/.test(x.place) ? 'Top of Tête des Saix, 2,120 m' : 'Top of the gondola, 1,600 m'}</strong><span>${[x.temp[0] != null ? `${f(x.temp[0])} morning, ${f(x.temp[1])} afternoon` : '', SKY[x.sky[1]] || '', x.wind ? `wind ${x.wind} km/h` : '', x.snow ? `${x.snow} cm of snow` : ''].filter(Boolean).join(', ')}</span></div></li>`).join('')}</ul>${w[0].risk ? `<p>Avalanche risk: <b>${w[0].risk} of 5</b>. Stay on open trails.</p>` : ''}` : ''}
-      <h3>On the map</h3><ul>${['V', 'B', 'R', 'N'].map(d => `<li><i class="dot ${d}"></i><div><strong>${NAME[d]}</strong></div></li>`).join('')}<li><i class="dot lift"></i><div><strong>Open lift</strong></div></li><li><i class="poi view">${ICON.view}</i><div><strong>Mont Blanc view</strong><span>The teal cone points at it</span></div></li><li><i class="dot"></i><div><strong>Gray and dotted: closed</strong><span>Dashed color: partly open or reserved. Thin dotted color: a link the resort gives no status for</span></div></li></ul>
+      <h3>On the map</h3><ul>${['V', 'B', 'R', 'N'].map(d => `<li><i class="dot ${d}"></i><div><strong>${NAME[d]}</strong></div></li>`).join('')}<li><i class="dot lift"></i><div><strong>Open lift</strong></div></li><li><i class="poi view">${ICON.view}</i><div><strong>Mont Blanc view</strong><span>The teal cone points at it</span></div></li><li><i class="dot"></i><div><strong>Gray and dotted: closed</strong><span>Dashed color: partly open or reserved. Thin dotted color: a link the resort gives no status for</span></div></li><li><i class="dot way"></i><div><strong>Arrowheads: which way it goes</strong><span>Two back to back: it goes both ways</span></div></li></ul>
       <div class="safe">Signs, closed ropes and ski patrol come first. In an emergency call <a href="tel:112">112</a>.</div>
       ${mode === 'view' ? '' : `<button class="btn" data-share>Send this map to someone</button><p class="mute">${mode === 'fam' ? 'The link is the private family one: it shows the chalet and who’s sharing. Send it only to people skiing with you.' : home ? 'The link you share includes the chalet’s position, so send it only to family.' : 'This map doesn’t know the chalet yet.'}</p>`}
       ${me && mode !== 'view' && !live() ? '<button class="btn soft" data-cone>Show which way I’m facing</button>' : ''}
@@ -1114,7 +1147,7 @@ document.addEventListener('click', e => { if (e.target.closest('#me, #go, [data-
   setInterval(() => { if (!document.hidden) refresh(); }, 20e3);
   setInterval(() => { if (document.hidden) return; head(); if (me) paintMe(); if (people.length) drawPeople(); if (!panel || panel === 'bus' || panel === 'who' || (placeT && placeT.who)) render(); }, 30e3);
   // A newer version of this page loads by itself when someone comes back to it, never in the middle of something.
-  const APP = '26'; let newer = false;
+  const APP = '27'; let newer = false;
   const fresh = async () => { try { const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim(); newer = /^\d+$/.test(v) && +v > +APP && sessionStorage.getItem('ski.tried') !== v; if (newer) { newer = v; navigator.serviceWorker?.getRegistration().then(g => g && g.update()).catch(() => { }); } } catch { } };
   const swap = async () => { await fresh(); if (!newer || routing || (starting && (draft.name || draft.pick || draft.wait || draft.ask)) || panel || document.hidden) return; try { sessionStorage.setItem('ski.tried', newer); } catch { return; } location.reload(); };
   const wake = () => { if (document.hidden) { if (Date.now() - P.sent > 8e3) beat(true, true); return; } refresh(); look(); swap(); if (watch != null) locate(false); };
