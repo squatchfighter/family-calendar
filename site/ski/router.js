@@ -96,6 +96,8 @@
     const { nodes, edges } = net, N = nodes.length, idx = opts.idx, max = opts.max || 4;
     const wState = map.ways.map(w => stateOf(w.k, idx)), lState = map.lifts.map(l => stateOf(l.k, idx));
     const lInfo = map.lifts.map(l => l.k.map(k => idx.get(k)).find(Boolean));
+    // "shut" draws the usual way as if today's lifts still ran, counting those that already stopped for the day.
+    if (opts.shut) lInfo.forEach((x, i) => { if (x && lState[i] === 'c' && mins(x.to) != null && opts.minutes >= mins(x.to) - 5) lState[i] = 'o'; });
     const goal = opts.all || opts.toLifts ? -1 : opts.bottom ? map.lifts[opts.goal].a : map.lifts[opts.goal].b;
     const cost = new Float64Array(N).fill(Infinity), time = new Float64Array(N).fill(Infinity), prev = new Array(N).fill(null), done = new Uint8Array(N), on = new Array(N).fill(''), far = new Float64Array(N);
     const near = nearest(map, opts.from), fromZ = opts.z ?? (near && near.d < 60 ? near.z : null);
