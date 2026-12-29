@@ -41,6 +41,7 @@ li.tap{cursor:pointer}
 .dot.lift{border-radius:5px;background:var(--lift)}.dot.bus{border-radius:5px;background:#1466e0}.dot.gondola{border-radius:5px;background:var(--navy)}
 .dot.walk{background:#fff;border:3px dotted #7a879a}
 .dot.off{opacity:.35}
+.dot.way{background:#5a6880 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='m7 5 4.500 4L7 13' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100%}
 .tag{flex:none;font-size:13px!important;font-weight:600;padding:3px 9px;border-radius:10px;background:var(--soft);color:var(--mute)!important}
 .tag.o{background:#dff5e7;color:#08662d!important}.tag.c{background:#fde6e7;color:#9d1420!important}.tag.p,.tag.s,.tag.r{background:#fff0d2;color:#7a4700!important}
 .seg{display:flex;gap:6px;margin:10px 0 6px}.seg button{flex:1;min-height:42px;border-radius:10px;background:var(--soft);font-weight:600;font-size:14px;display:flex;align-items:center;justify-content:center;gap:6px}
