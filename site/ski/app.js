@@ -286,7 +286,7 @@
     const w = $('#warn'); let msg = '';
     if (S && !night(t) && a > 30) msg = `This status is from ${when()}, so lifts and trails may have changed. Go by the boards and signs.`;
     else if (S && night(t)) msg = `Lifts are closed for the night. Colors show the last check, ${when()}.`;
-    w.hidden = !msg; w.textContent = msg;
+    w.hidden = !msg; w.textContent = msg; soon();
   }
   $('#live').onclick = () => { refresh(); show('open'); };
 
@@ -593,18 +593,19 @@
   let homeKeep = null; // the trail the way home stays on, so it doesn't flip between two ways while they ski
   function solve(minutes, m, any, quick) { const a = solve1(minutes, m, any, true, quick); if (a.ok || /^(far|gondola|nostatus)$/.test(a.why)) return a; const b = solve1(minutes, m, any, false, quick); return b.ok ? b : a; }
   function solve1(minutes, m, any, noDrag, quick) { const g = goal(); return g < 0 ? { ok: false, why: S ? 'gondola' : 'nostatus' } : R[quick ? 'route' : 'simple'](map0, net, { from: origin(), idx, goal: g, minutes, max: m, ignoreHours: any, noDrag, plain: quick, keep: homeKeep, shy: SHY }); }
+  // The way home from here at this time, on the easiest trails that work, or why there is none.
+  function wayHome(m) {
+    let p = null; for (let x = max; x <= 4; x++) { p = solve(m, x); if (p.ok || /^(far|gondola|nostatus)$/.test(p.why)) { p.used = x; break; } }
+    p.asked = max; p.goal = goal(); const g = p.goal >= 0 && info(map0.lifts[p.goal].k);
+    if (p.ok && g && m + p.minutes > R.mins(g.to)) return { ok: false, why: 'late' };
+    if (!p.ok && p.why === 'none' && solve(m, 4, true, true).ok) p.why = 'late';
+    return p;
+  }
   function reroute(force) {
     if (!me) return;
     if (!force && planFrom && Date.now() - planAt < 25e3 && R.dist(planFrom, me.p) < 30) return;
     planAt = Date.now(); planFrom = me.p; plan = null;
-    const m = paris().m, asked = max;
-    if (me.place === 'slopes') {
-      let p = null; for (let x = max; x <= 4; x++) { p = solve(m, x); if (p.ok || /^(far|gondola|nostatus)$/.test(p.why)) { p.used = x; break; } }
-      p.asked = asked; p.goal = goal(); plan = p; if (p.ok) homeKeep = p.favor || null;
-      const g = p.goal >= 0 && info(map0.lifts[p.goal].k);
-      if (p.ok && g && m + p.minutes > R.mins(g.to)) plan = { ok: false, why: 'late' };
-      else if (!p.ok && p.why === 'none' && solve(m, 4, true, true).ok) p.why = 'late';
-    } else plan = { ok: false, why: me.place };
+    if (me.place === 'slopes') { plan = wayHome(paris().m); if (plan.ok) homeKeep = plan.favor || null; } else plan = { ok: false, why: me.place };
     drawWay();
     render(); names(); if (follow) frame(!!force);
   }
@@ -641,14 +642,66 @@
     }
     if (g.steps.length) L.marker([g.end[0], g.end[1]], { interactive: false, zIndexOffset: 950, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="pin dest"><b>${g.back ? 'Gondola down' : g.run ? esc(g.lift.n) : g.x.place ? (g.x.place.who && !g.x.gap ? pic(g.x.place.who) + ' ' : '') + esc(pinName(g.x)) : 'Start of ' + esc(g.x.n)}</b></div>` }) }).addTo(G.route);
   }
-  function latest() { // the last moment the way back still works, with 15 minutes to spare
+  // The last moment the way back still works: { x: minutes after midnight, by: the lift that sets it }, or null.
+  function cutoff() {
     if (!me || me.place !== 'slopes') return null;
-    const t = paris().m;
-    if (turnBack && Date.now() - turnBack.t < 150e3 && R.dist(turnBack.p, me.p) < 250) return turnBack.v;
-    let v = null;
-    if (age() < 45 && solve(t, 4, false, true).ok) { let lo = t, hi = 17 * 60; while (hi - lo > 4) { const q = (lo + hi) >> 1; solve(q, 4, false, true).ok ? lo = q : hi = q; } const g = info(map0.lifts[goal()].k); const r = solve(lo, 4, false, true); let x = lo; if (g && r.ok) x = Math.min(lo, R.mins(g.to) - r.minutes); v = Math.floor((x - 15) / 5) * 5; }
-    turnBack = { t: Date.now(), p: me.p, v }; return v;
+    const t = paris().m, on = ride && ride.up ? ride.i : -1;
+    if (turnBack && turnBack.on === on && Date.now() - turnBack.t < 150e3 && R.dist(turnBack.p, me.p) < 250) return turnBack.v;
+    let v = null, r = solve(t, 4, false, true);
+    if (r.ok) {
+      let lo = t, hi = 17 * 60; while (hi - lo > 1) { const q = (lo + hi) >> 1, a = solve(q, 4, false, true); if (a.ok) { lo = q; r = a; } else hi = q; }
+      const g = info(map0.lifts[goal()].k), end = g ? R.mins(g.to) - r.minutes : Infinity;
+      const by = end > lo && r.steps.filter(s => s.t === 'lift' && s.to).sort((a, b) => R.mins(a.to) - a.at - R.mins(b.to) + b.at)[0];
+      v = { x: Math.min(lo, end), by: by || null };
+    }
+    turnBack = { t: Date.now(), p: me.p, on, v }; return v;
   }
+  const headBack = x => Math.floor((x - 15) / 5) * 5; // with 15 minutes to spare
+  function latest() { const c = age() < 45 ? cutoff() : null; return c && headBack(c.x); }
+
+  // ---------- heads-up before the gondola closes ----------
+  // For anyone on the slopes more than 5 minutes from the gondola down, from an hour before its last ride,
+  // or earlier when a lift on their way back stops first. 1: soon, 2: go now, 3: the lifts stop too soon.
+  const FAR = 5, HOUR = 60, EARLY = 15;
+  let homeC = null, woke = 0;
+  function homeNow() { // the way home is worked out again after a minute, 100 m, a lift ride or new status
+    const on = ride && ride.up ? ride.i : -1;
+    if (!homeC || homeC.on !== on || homeC.idx !== idx || homeC.max !== max || Date.now() - homeC.t > 60e3 || R.dist(homeC.p, me.p) > 100) homeC = { t: Date.now(), p: me.p, on, idx, max, r: wayHome(paris().m) };
+    return homeC.r;
+  }
+  function headsUp() {
+    if (!S || !me || mode === 'view' || me.place !== 'slopes') return null;
+    if (me.t < woke && (Date.now() - woke < 20e3 || Date.now() - me.t > 30 * 60e3)) return null; // back in the app: wait for a new position first
+    const t = paris(), gi = goal(), g = gi >= 0 && info(map0.lifts[gi].k); if (!g || !g.to || paris(new Date(S.read_at)).day !== t.day) return null;
+    const end = R.mins(g.to), hour = t.m >= end - HOUR, who = gi === VER ? 'Vercland gondola' : 'gondola'; if (t.m > end || t.m < R.mins(g.from)) return null;
+    const r = homeNow(), up = ride && ride.up ? ride.left / 240 : 0;
+    if (!r.ok) {
+      if (r.why === 'far') return hour ? { level: 1, big: `The ${who} closes at ${g.to}`, sub: 'You’re off the marked trails, so the map can’t time your way back.' } : null;
+      return r.why === 'late' || (hour && r.why === 'none') ? { level: 3, big: `You may miss the ${who}`, sub: 'The lifts on your way back stop too soon. Ask lift staff now.' } : null;
+    }
+    const mn = Math.round(r.minutes + up); if (r.minutes + up <= FAR) return { level: 0, slack: Infinity };
+    const c = cutoff(), v = c ? headBack(c.x - up) : t.m, slack = v - t.m;
+    const stop = c && c.by ? ` ${c.by.n}, on your way, stops at ${c.by.to}.` : '';
+    if (slack <= 0) return { level: 2, slack, big: 'Head back now', sub: `The ${who} is about ${mn} min away${stop ? '.' + stop : ` and closes at ${g.to}.`}` };
+    if (hour) return { level: 1, slack, big: `The ${who} closes at ${g.to}`, sub: `You’re about ${mn} min away. Head back by ${hm(v)}.${stop}` };
+    if (slack <= EARLY) return { level: 1, slack, big: `Head back by ${hm(v)}`, sub: `The ${who} is about ${mn} min away.${stop}` };
+    return { level: 0, slack };
+  }
+  // Each level shows until someone answers it, then stays away unless things get more urgent.
+  const heard = () => { const [d, n] = (store.get('soon') || '').split(' '); return d === paris().day ? +n : 0; }, hear = n => store.set('soon', `${paris().day} ${n}`);
+  let soonNow = null;
+  function soon() {
+    const h = headsUp(), el = $('#soon'); let n = heard();
+    if (h && n > 1 && h.level < n && (n === 3 || h.slack > 5)) hear(n = Math.max(1, h.level)); // got closer to home, so a later "now" counts again
+    soonNow = h && h.level > n && !routing && !starting ? h : null;
+    const html = soonNow ? `<b>${esc(h.big)}</b><p>${esc(h.sub)}${age() > 30 ? ` Status is from ${when()}.` : ''}</p><div><button data-soon="go">${h.level === 3 ? 'What to do' : 'Take me back'}</button><button data-soon="ok">OK</button></div>` : '';
+    if (el._h !== html) { el.innerHTML = html; el._h = html; } el.hidden = !html; el.classList.toggle('now', !!soonNow && h.level > 1); document.body.classList.toggle('soon', !!html);
+    if (html) document.documentElement.style.setProperty('--soon', el.offsetTop + el.offsetHeight + 'px'); // on a phone the menu makes room for it
+  }
+  $('#soon').onclick = e => {
+    const b = e.target.closest('[data-soon]'); if (!b || !soonNow) return; hear(soonNow.level);
+    if (b.dataset.soon === 'go' && !routing) { setTuck(false); $('#go').onclick(); if (me && !CP.on && !CP.no) compass(); } soon();
+  };
   // ---------- open trails nearest to where someone stands ----------
   let nearC = new Map(), nearAt = 0, nearFrom = null, nearS = null, pickT = null, colKey = null, colMax = 0, colQuick = null, colPick = false, colD = 'B';
   // Trails that end where only a drag lift, or nothing open, leads on to a gondola down. key -> 'drag' or 'none'
@@ -1064,7 +1117,7 @@
     if (b._h !== html) { b.innerHTML = html; b._h = html; b.scrollTop = y; dropSpot(); }
     paintSlim(g);
     if (panel === 'share' && !starting) paintForm();
-    buttons();
+    buttons(); soon();
   }
   document.addEventListener('input', e => { if (e.target.id === 'nm') { draft.name = e.target.value; if (draft.twin) { draft.twin = ''; paintForm(); } } });
   const tapped = async e => {
@@ -1120,10 +1173,10 @@ document.addEventListener('click', e => { if (e.target.closest('#me, #go, [data-
   setInterval(() => { if (!document.hidden) refresh(); }, 20e3);
   setInterval(() => { if (document.hidden) return; head(); if (me) paintMe(); if (people.length) drawPeople(); if (!panel || panel === 'bus' || panel === 'who' || (placeT && placeT.who)) render(); }, 30e3);
   // A newer version of this page loads by itself when someone comes back to it, never in the middle of something.
-  const APP = '26'; let newer = false;
+  const APP = '28'; let newer = false;
   const fresh = async () => { try { const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim(); newer = /^\d+$/.test(v) && +v > +APP && sessionStorage.getItem('ski.tried') !== v; if (newer) { newer = v; navigator.serviceWorker?.getRegistration().then(g => g && g.update()).catch(() => { }); } } catch { } };
   const swap = async () => { await fresh(); if (!newer || routing || (starting && (draft.name || draft.pick || draft.wait || draft.ask)) || panel || document.hidden) return; try { sessionStorage.setItem('ski.tried', newer); } catch { return; } location.reload(); };
-  const wake = () => { if (document.hidden) { if (Date.now() - P.sent > 8e3) beat(true, true); return; } refresh(); look(); swap(); if (watch != null) locate(false); };
+  const wake = () => { if (document.hidden) { if (Date.now() - P.sent > 8e3) beat(true, true); return; } woke = Date.now(); refresh(); look(); swap(); if (watch != null) locate(false); };
   setTimeout(swap, 3000);
   document.addEventListener('visibilitychange', wake); addEventListener('online', refresh); addEventListener('pageshow', e => e.persisted && wake());
   addEventListener('hashchange', () => { if (KEY.test(location.hash)) return location.reload(); readHome(); pins(); });
