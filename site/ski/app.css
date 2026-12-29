@@ -169,3 +169,9 @@ html,body{overscroll-behavior:none}#body{overscroll-behavior:contain;padding-top
 .aim .sight path{fill-opacity:.5;stroke-width:3}.aim.hit .sight path{fill:#0c9a45;fill-opacity:.75;stroke:#0a7a37}.aim.hit .poi.view{background:#0c9a45}
 .aim .poi{pointer-events:none}.atview .vw .sight{display:none}
 .btn.aimb{background:#00707c}
+
+/* steepness filter */
+.hts div{padding:7px 8px;font-size:12.5px;white-space:nowrap}
+#steep{padding:0 15px 0 13px}#steep b{display:block}#steep.on{background:var(--navy);color:#fff}.go #steep,.pick #steep{display:none}
+.cnt{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 4px;font-size:16px}.cnt span{display:flex;align-items:center;gap:6px}.cnt .dot{width:15px;height:15px}
+@media (max-height:640px) and (max-width:699px){#steep{position:absolute;right:60px;top:60px;white-space:nowrap}}

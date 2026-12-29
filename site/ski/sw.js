@@ -1,5 +1,5 @@
 // Keeps the ski map usable without signal. Only touches files in this folder.
-const V = 'ski-23';
+const V = 'ski-26';
 const SHELL = ['./', 'app.css', 'app.js', 'router.js', 'map.json', 'contours.json', 'icon.png', 'lib/leaflet.js', 'lib/leaflet.css', 'tiles/list.json'];
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(V); await c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })));
