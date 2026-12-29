@@ -832,14 +832,49 @@
     const P = r.z.map((z, i) => `${px(i)} ${py(z)}`), xd = d => +(4 + (X1 - 8) * d / r.L).toFixed(1), cut = [r.a, ...r.z.map((_, i) => i * r.s).filter(d => d > r.a && d < r.b), r.b].map(d => `${xd(d)} ${py(at(d))}`), mid = (r.a + r.b) / 2, tx = Math.max(52, Math.min(X1 - 52, xd(mid)));
     const all = map0.ways.filter(v => v.r === w.r).reduce((a, v) => a + v.L, 0), steep = r.L > 250 && r.max > r.avg + 3;
     return `<div class="facts hts"><div>Top<b>${M(r.top)}</b></div><div>Bottom<b>${M(r.bot)}</b></div><div>Drop<b>${M(r.top - r.bot)}</b></div></div><div class="facts hts"><div>Average slope<b>${r.avg}% <small>${DEG(r.avg)}°</small></b></div>${steep ? `<div>Steepest 100 m<b>${r.max}% <small>${DEG(r.max)}°</small></b></div>` : ''}</div>
-      <svg class="prof" data-prof="${w.r}" viewBox="0 0 ${X1} 112" role="img" aria-label="Side view: from ${M(r.top)} down to ${M(r.bot)} over ${m2(r.L)}"><path d="M${P.join('L')}L${X1 - 4} ${Y1 + 2}L4 ${Y1 + 2}Z" fill="${C}" fill-opacity=".12"/>${steep ? `<path d="M${cut.join('L')}L${xd(r.b)} ${Y1 + 2}L${xd(r.a)} ${Y1 + 2}Z" fill="#0f2747" fill-opacity=".22"/>` : ''}<path d="M${P.join('L')}" fill="none" stroke="${C}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${steep ? `<path d="M${cut.join('L')}" fill="none" stroke="#0f2747" stroke-width="4.5" stroke-linecap="round"/><text x="${tx}" y="${Math.max(12, py(at(r.a)) - 9)}" text-anchor="middle" class="st">steepest</text>` : ''}<path d="M4 ${Y1 + 2}H${X1 - 4}" stroke="#c9d2df"/><text x="4" y="109">start</text><text x="${X1 - 4}" y="109" text-anchor="end">${m2(r.L)}</text><g class="cur" hidden><path d="M0 ${Y0 - 6}V${Y1 + 2}" stroke="#5a6880"/><circle r="5" fill="${C}" stroke="#fff" stroke-width="2"/></g></svg><p class="mute read">${all > r.L * 1.35 ? 'This is its longest branch. ' : ''}Slide along the line for the height at any point.</p>`;
+      <svg class="prof" data-prof="${w.r}" viewBox="0 0 ${X1} 112" role="img" aria-label="Side view: from ${M(r.top)} down to ${M(r.bot)} over ${m2(r.L)}"><path d="M${P.join('L')}L${X1 - 4} ${Y1 + 2}L4 ${Y1 + 2}Z" fill="${C}" fill-opacity=".12"/>${steep ? `<path d="M${cut.join('L')}L${xd(r.b)} ${Y1 + 2}L${xd(r.a)} ${Y1 + 2}Z" fill="#0f2747" fill-opacity=".22"/>` : ''}<path d="M${P.join('L')}" fill="none" stroke="${C}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${steep ? `<path d="M${cut.join('L')}" fill="none" stroke="#0f2747" stroke-width="4.5" stroke-linecap="round"/><text x="${tx}" y="${Math.max(12, py(at(r.a)) - 9)}" text-anchor="middle" class="st">steepest</text>` : ''}<path d="M4 ${Y1 + 2}H${X1 - 4}" stroke="#c9d2df"/><text x="4" y="109">start</text><text x="${X1 - 4}" y="109" text-anchor="end">${m2(r.L)}</text><g class="cur" hidden><path d="M0 ${Y0 - 6}V${Y1 + 2}" stroke="#5a6880"/><circle r="6" fill="#fff" stroke="#0f2747" stroke-width="4"/></g></svg><p class="mute read">${all > r.L * 1.35 ? 'This is its longest branch. ' : ''}Slide along the line to see the height, and the spot on the map.</p>`;
   }
+  // The same line the side view was measured along (see line() in ski/build-heights.mjs): the shortest way through the trail's pieces, top to bottom.
+  const dist2 = (a, c) => Math.hypot((a[1] - c[1]) * 111320 * Math.cos(46.04 * Math.PI / 180), (a[0] - c[0]) * 110570);
+  function runLine(k) {
+    const r = map0.runs[k]; if (r._c) return r._c;
+    const ws = map0.ways.filter(w => w.r === k), P = [], E = [], id = ws.map(w => w.c.map(p => { P.push(p); E.push([]); return P.length - 1; }));
+    const near = (c, q) => { let b = 0, m = Infinity; ws[c].c.forEach((p, i) => { const d = dist2(p, q); if (d < m) { m = d; b = i; } }); return [id[c][b], m]; };
+    ws.forEach((w, a) => { for (let i = 1; i < id[a].length; i++) E[id[a][i - 1]].push([id[a][i], dist2(w.c[i - 1], w.c[i])]); });
+    ws.forEach((w, a) => ws.forEach((_, c) => { if (a === c) return; const e = near(c, w.c.at(-1)), s = near(c, w.c[0]); if (e[1] < 60) E[id[a].at(-1)].push(e); if (s[1] < 60) E[s[0]].push([id[a][0], s[1]]); }));
+    const ends = p => id.flatMap(x => [x[0], x.at(-1)]).filter(i => dist2(P[i], p) < 3); let best = null;
+    for (const up of [false, true]) for (const s of ends(up ? r.Bo : r.T)) { // some paths are drawn uphill
+      const d = new Array(P.length).fill(Infinity), from = [], q = new Set([s]); d[s] = 0;
+      while (q.size) { let u = -1; for (const x of q) if (u < 0 || d[x] < d[u]) u = x; q.delete(u); for (const [t, L] of E[u]) if (d[u] + L < d[t]) { d[t] = d[u] + L; from[t] = u; q.add(t); } }
+      for (const e of ends(up ? r.T : r.Bo)) if (d[e] < Infinity && e !== s && (!best || Math.abs(d[e] - r.L) < Math.abs(best.L - r.L))) { const c = []; for (let x = e; x !== undefined; x = from[x]) c.push(P[x]); best = { L: d[e], c: up ? c : c.reverse() }; }
+    }
+    return r._c = best ? best.c : [r.T, r.Bo];
+  }
+  function spotAt(k, f) { // f: 0 at the start of the trail, 1 at its end
+    const c = runLine(k), g = c.slice(1).map((p, i) => dist2(c[i], p)); let d = f * g.reduce((a, x) => a + x, 0), i = 0;
+    while (i < g.length - 1 && d > g[i]) d -= g[i++];
+    const t = Math.min(1, d / (g[i] || 1)); return [c[i][0] + (c[i + 1][0] - c[i][0]) * t, c[i][1] + (c[i + 1][1] - c[i][1]) * t];
+  }
+  // The spot under the finger, shown on the trail itself. It stays until the trail is closed.
+  let mark = null, spotPan = 0;
+  function showSpot(p) {
+    if (!mark) mark = L.marker(p, { interactive: false, keyboard: false, zIndexOffset: 1200, icon: L.divIcon({ className: '', iconSize: [0, 0], html: '<div class="spot"></div>' }) }).addTo(map); else mark.setLatLng(p);
+    // If the map was moved away, or the panel covers this part, bring the spot back into view.
+    if (Date.now() - lastFit < 900 || Date.now() - spotPan < 300) return;
+    const q = map.latLngToContainerPoint(p), s = map.getSize(), low = s.y - (innerWidth >= 700 ? 0 : $('#sheet').offsetHeight), left = innerWidth >= 700 ? 410 : 0;
+    if (q.x > left + 20 && q.x < s.x - 20 && q.y > 70 && q.y < low - 20) return;
+    unfollow(); spotPan = Date.now();
+    const z = Math.max(map.getZoom(), 12.5); // a very long trail starts so far out that the map's edge would stop the move
+    map.setView(map.unproject(map.project(p, z).add([-left / 2, (s.y - 70 - low) / 2]), z), z, { animate: true, duration: 0.25 });
+  }
+  const dropSpot = () => { if (mark && !document.querySelector('#body .prof .cur:not([hidden])')) { mark.remove(); mark = null; } };
   // Slide a finger along the side view: the height and slope right there.
   function probe(e) {
     const v = e.target.closest && e.target.closest('.prof'); if (!v || (e.type === 'pointermove' && e.pointerType === 'mouse' && false)) return;
     const r = map0.runs[+v.dataset.prof], b = v.getBoundingClientRect(), x = Math.max(4, Math.min(340, (e.clientX - b.left) / b.width * 344)), d = (x - 4) / 336 * r.L, i = Math.min(r.z.length - 2, Math.floor(d / r.s)), w = Math.min(r.L, (i + 1) * r.s) - i * r.s || 1, z = r.z[i] + (r.z[i + 1] - r.z[i]) * Math.min(1, (d - i * r.s) / w), lo = Math.min(...r.z), sp = Math.max(Math.max(...r.z) - lo, r.L * 0.12, 40);
     const j = Math.max(0, i - 1), k = Math.min(r.z.length - 1, i + 2), g = Math.round((r.z[j] - r.z[k]) / (Math.min(r.L, k * r.s) - j * r.s) * 100), c = v.querySelector('.cur'); c.removeAttribute('hidden'); c.setAttribute('transform', `translate(${x.toFixed(1)} 0)`); c.querySelector('circle').setAttribute('cy', (92 - (z - lo) / sp * 72).toFixed(1));
     const t = v.nextElementSibling; if (t && t.classList.contains('read')) t.textContent = `${M(z)}, ${g > 1 ? `${g}% down` : g < -1 ? `${-g}% up` : 'flat'}, ${d < 950 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1) + ' km'} from the start`;
+    showSpot(spotAt(+v.dataset.prof, d / r.L));
   }
   for (const n of ['pointerdown', 'pointermove']) $('#body').addEventListener(n, probe);
   const HTML = {
@@ -970,7 +1005,7 @@
   }
   function render() {
     const b = $('#body'), y = b.scrollTop, g = nav(), html = g && !(routing && panel) ? (full ? (g.back ? HTML.route() : g.run ? runList(g) : HTML[panel](arg)).replace(X, '') : goCard(g)) + goBar(g) : panel ? HTML[panel](arg) : routing ? HTML.route() : HTML.home();
-    if (b._h !== html) { b.innerHTML = html; b._h = html; b.scrollTop = y; }
+    if (b._h !== html) { b.innerHTML = html; b._h = html; b.scrollTop = y; dropSpot(); }
     paintSlim(g);
     if (panel === 'share' && !starting) paintForm();
     buttons();
@@ -1028,7 +1063,7 @@ document.addEventListener('click', e => { if (e.target.closest('#me, #go, [data-
   setInterval(() => { if (!document.hidden) refresh(); }, 20e3);
   setInterval(() => { if (document.hidden) return; head(); if (me) paintMe(); if (people.length) drawPeople(); if (!panel || panel === 'bus' || panel === 'who' || (placeT && placeT.who)) render(); }, 30e3);
   // A newer version of this page loads by itself when someone comes back to it, never in the middle of something.
-  const APP = '21'; let newer = false;
+  const APP = '22'; let newer = false;
   const fresh = async () => { try { const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim(); newer = /^\d+$/.test(v) && +v > +APP && sessionStorage.getItem('ski.tried') !== v; if (newer) { newer = v; navigator.serviceWorker?.getRegistration().then(g => g && g.update()).catch(() => { }); } } catch { } };
   const swap = async () => { await fresh(); if (!newer || routing || (starting && (draft.name || draft.pick || draft.wait || draft.ask)) || panel || document.hidden) return; try { sessionStorage.setItem('ski.tried', newer); } catch { return; } location.reload(); };
   const wake = () => { if (document.hidden) { if (Date.now() - P.sent > 8e3) beat(true, true); return; } refresh(); look(); swap(); if (watch != null) locate(false); };
@@ -1036,5 +1071,5 @@ document.addEventListener('click', e => { if (e.target.closest('#me, #go, [data-
   document.addEventListener('visibilitychange', wake); addEventListener('online', refresh); addEventListener('pageshow', e => e.persisted && wake());
   addEventListener('hashchange', () => { if (KEY.test(location.hash)) return location.reload(); readHome(); pins(); });
   if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { });
-  globalThis.skiMap = { map, way: () => nav(), state: () => ({ me, follow, routing, plan, panel, status: S && S.read_at }) };
+  globalThis.skiMap = { map, runLine, spotAt, spot: () => mark && mark.getLatLng(), way: () => nav(), state: () => ({ me, follow, routing, plan, panel, status: S && S.read_at }) };
 })();
