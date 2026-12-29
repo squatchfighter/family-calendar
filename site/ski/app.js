@@ -1244,7 +1244,7 @@ document.addEventListener('click', e => { if (e.target.closest('#me, #go, [data-
   setInterval(() => { if (!document.hidden) refresh(); }, 20e3);
   setInterval(() => { if (document.hidden) return; head(); if (me) paintMe(); if (people.length) drawPeople(); if (!panel || panel === 'bus' || panel === 'who' || (placeT && placeT.who)) render(); }, 30e3);
   // A newer version of this page loads by itself when someone comes back to it, never in the middle of something.
-  const APP = '32'; let newer = false;
+  const APP = '33'; let newer = false;
   const fresh = async () => { try { const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim(); newer = /^\d+$/.test(v) && +v > +APP && sessionStorage.getItem('ski.tried') !== v; if (newer) { newer = v; navigator.serviceWorker?.getRegistration().then(g => g && g.update()).catch(() => { }); } } catch { } };
   const swap = async () => { await fresh(); if (!newer || routing || (starting && (draft.name || draft.pick || draft.wait || draft.ask)) || panel || document.hidden) return; try { sessionStorage.setItem('ski.tried', newer); } catch { return; } location.reload(); };
   const wake = () => { if (document.hidden) { if (Date.now() - P.sent > 8e3) beat(true, true); return; } woke = Date.now(); refresh(); look(); swap(); if (watch != null) locate(false); };
