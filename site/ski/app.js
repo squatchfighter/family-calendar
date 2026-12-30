@@ -213,18 +213,38 @@
   const ICON = {
     food: '<svg viewBox="0 0 24 24"><path fill="#fff" d="M7 2v8a3 3 0 0 0 2 2.8V22h2V12.8A3 3 0 0 0 13 10V2h-1.5v7H10.800V2H9.200v7H8.500V2zM15 2v20h2v-8h2V7c0-3-1.5-5-4-5z"/></svg>',
     wc: '<svg viewBox="0 0 24 24"><text x="12" y="16.5" font-size="12" font-weight="800" text-anchor="middle" fill="#fff" font-family="sans-serif">WC</text></svg>',
+    view: '<svg viewBox="0 0 24 24"><path fill="#fff" d="M1.500 19.500 9 6.500l3.200 5.200L15 8l7.500 11.500z"/><path fill="#00707c" d="m9 9.800-2.300 4 1.600-.6 1.100 1.200 1.200-1.300 1 .2z"/></svg>',
     aid: '<svg viewBox="0 0 24 24"><path fill="#d31826" d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg>' };
   function pois() { }
+  // ---------- Mont Blanc ----------
+  // Spots with a clear line of sight to the summit (checked against the ground's height by ski/mont-blanc-views.py), each with a cone toward it.
+  const MB = [45.83261, 6.86517], RAD = Math.PI / 180;
+  const toMB = p => { const a = p[0] * RAD, b = MB[0] * RAD, d = (MB[1] - p[1]) * RAD; return (Math.atan2(Math.sin(d) * Math.cos(b), Math.cos(a) * Math.sin(b) - Math.sin(a) * Math.cos(b) * Math.cos(d)) / RAD + 360) % 360; };
+  const sight = (deg, len, half) => { const x = (len * Math.sin(half * RAD)).toFixed(1), y = (-len * Math.cos(half * RAD)).toFixed(1); return `<svg class="sight" width="${2 * len + 8}" height="${2 * len + 8}" viewBox="${-len - 4} ${-len - 4} ${2 * len + 8} ${2 * len + 8}" style="transform:translate(-50%,-50%) rotate(${deg.toFixed(1)}deg)" aria-hidden="true"><path d="M0 0L-${x} ${y}A${len} ${len} 0 0 1 ${x} ${y}Z"/></svg>`; };
+  // The view spot someone stands at, if any. Further off, the ground may be in the way, so no direction is given.
+  const viewHere = () => { if (!me || mode === 'view' || me.acc > 150) return null; return map0.places.filter(p => p.t === 'view' && R.dist(p.p, me.p) < 150).sort((a, b) => R.dist(a.p, me.p) - R.dist(b.p, me.p))[0] || null; };
+  const offMB = () => (toMB(me.p) - CP.deg + 540) % 360 - 180; // plus: it's to the right
   // Food and toilets come before trail names, so they show without zooming far in.
   function drawPlaces(z) {
-    G.poi.clearLayers(); if (z < 12.75) return; const b = map.getBounds().pad(0.1), big = z >= 14;
+    G.poi.clearLayers(); const b = map.getBounds().pad(0.1), big = z >= 14;
+    drawViews(z, b, big); if (z < 12.75) return;
     for (const p of [...map0.places].sort((a, c) => (c.src ? 1 : 0) - (a.src ? 1 : 0))) {
-      if (!b.contains(p.p) || (p.t === 'aid' && z < 14.5)) continue;
+      if (p.t === 'view' || !b.contains(p.p) || (p.t === 'aid' && z < 14.5)) continue;
       const q = map.latLngToContainerPoint(p.p), h = p.t === 'aid' ? 13 : big ? 17 : 13;
       // Food and toilets side by side: the second one moves over instead of hiding.
       const at = (p.src ? [0, 2 * h + 2, -2 * h - 2] : [0]).find(d => { const r = [q.x + d - h, q.y - h, q.x + d + h, q.y + h]; return !boxes.some(o => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1]); });
       if (at === undefined || p.own && z < 14.5) continue; boxes.push([q.x + at - h, q.y - h, q.x + at + h, q.y + h]);
       L.marker(p.p, { zIndexOffset: 300, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="poi ${p.t}${big ? ' big' : ''}" style="margin-left:${at}px">${ICON[p.t]}</div>` }) }).on('click', () => show('place', p)).addTo(G.poi);
+    }
+  }
+  // Few enough to show from far out. Food and toilets at the same station move beside or below them.
+  function drawViews(z, b, big) {
+    if (z < 11.25) return; const h = big ? 17 : 13;
+    for (const p of map0.places) {
+      if (p.t !== 'view' || !b.contains(p.p)) continue;
+      const q = map.latLngToContainerPoint(p.p), at = [0, -2 * h - 6, -4 * h].find(d => { const r = [q.x - h, q.y + d - h, q.x + h, q.y + d + h]; return !boxes.some(o => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1]); });
+      if (at === undefined) continue; boxes.push([q.x - h, q.y + at - h, q.x + h, q.y + at + h]);
+      L.marker(p.p, { zIndexOffset: 350, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="vw" style="top:${at}px">${sight(toMB(p.p), big ? 78 : z >= 12.75 ? 56 : 40, 14)}<div class="poi view${big ? ' big' : ''}" role="button" aria-label="Mont Blanc view">${ICON.view}</div></div>` }) }).on('click', () => show('place', p)).addTo(G.poi);
     }
   }
   // Icons give way to trail names and to each other.
@@ -240,7 +260,6 @@
       if (z >= 14.5) pin(ST.beules, 'Bus: Les Beules', 'backup stop', 'bus', () => show('bus'));
     }
     if (home) pin(home, 'Chalet', '', 'home');
-    if (z >= 13.5) pin([45.98436, 6.72297], 'Mont Blanc view', '', '');
   }
   let mt; map.on('zoomend', () => { widths(); pins(); drawPeople(); }); map.on('moveend', () => { clearTimeout(mt); mt = setTimeout(() => { names(); pois(); }, 60); });
 
@@ -362,7 +381,8 @@
     return Promise.resolve(p).then(v => { CP.busy = false; CP.no = v !== 'granted'; if (CP.no) { store.set('compass', null); if (panel === 'info') render(); return 'no'; } if (!live()) listen(); return 'ok'; }, () => { CP.busy = false; return 'error'; });
   }
   const live = () => CP.deg != null && Date.now() - CP.t < 15e3 && !(CP.off && CP.off > CP.t && Date.now() - CP.off < 15e3);
-  const facing = () => `Facing ${CP.wide > 45 ? 'roughly ' : ''}${['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(CP.deg / 45) % 8]}`;
+  const facing = () => { if (!viewHere()) return compassSays(); const d = offMB(), a = Math.abs(d), side = d > 0 ? 'right' : 'left'; return a <= 12 ? (CP.wide > 25 ? 'Mont Blanc, roughly ahead' : 'Mont Blanc is ahead') : a > 150 ? 'Turn around for Mont Blanc' : `Turn ${a < 35 ? 'a little ' : ''}${side} for Mont Blanc`; };
+  const compassSays = () => `Facing ${CP.wide > 45 ? 'roughly ' : ''}${['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(CP.deg / 45) % 8]}`;
   // A line at the top of the map, over whatever is open.
   let sayT = 0, sayLive = false;
   function tell(text, ms, isLive) { const el = $('#say'); clearTimeout(sayT); sayLive = !!isLive; el.textContent = text; el.classList.toggle('long', text.length > 40); el.hidden = !text; if (text) sayT = setTimeout(() => { el.hidden = true; sayLive = false; }, ms); }
@@ -370,13 +390,13 @@
   let faceN = 0;
   function faceMe() {
     const n = ++faceN, app = navigator.standalone || matchMedia('(display-mode: standalone)').matches, was = live(), q = was ? Promise.resolve('ok') : compass();
-    follow = true; if (panel && !routing && !isTo()) close(); buttons(); frame(true);
-    if (was) return tell(facing(), 8000, true);
+    follow = true; if (panel && !routing && !isTo()) close(); if (viewHere()) setTuck(true); buttons(); frame(true); // the view is southeast, right where the menu would cover the cone
+    if (was) return tell(facing(), viewHere() ? 45e3 : 8000, true);
     if (!q) return tell('Tap Allow to see which way you’re facing.', 8000);
     tell('Turning on the compass…', 20e3);
     q.then(async v => {
       if (n !== faceN) return;
-      if (v === 'ok') { for (let i = 0; i < 12 && !live(); i++) await new Promise(f => setTimeout(f, 250)); if (n !== faceN) return; paintMe(); if (panel === 'info' || !panel) render(); return live() ? tell(facing(), 8000, true) : tell('No compass reading yet. Move your phone in a figure 8, then tap your icon again.', 12e3); }
+      if (v === 'ok') { for (let i = 0; i < 12 && !live(); i++) await new Promise(f => setTimeout(f, 250)); if (n !== faceN) return; paintMe(); if (panel === 'info' || !panel) render(); return live() ? tell(facing(), viewHere() ? 45e3 : 8000, true) : tell('No compass reading yet. Move your phone in a figure 8, then tap your icon again.', 12e3); }
       tell(v === 'no' ? `Your phone said no to the compass. ${app ? 'Close this map fully' : 'Close Safari fully'}, open it again, tap your icon and choose Allow.` : v === 'none' ? 'This browser has no compass. Open the map in Safari.' : 'The compass didn’t start. Tap your icon once more.', 15e3);
     });
   }
@@ -418,14 +438,15 @@
   // Sharp when the compass is sure, wide and faint when it isn't, gone when there's no fresh reading.
   function turnCone() {
     const el = document.querySelector('.cone'); if (!el) return;
-    const up = live(); el.hidden = !up; if (sayLive) { if (up) $('#say').textContent = facing(); else tell(''); } if (!up) return;
+    const up = live(), aim = document.querySelector('.aim'); el.hidden = !up; if (aim) aim.classList.toggle('hit', up && Math.abs(offMB()) <= 12); if (sayLive) { if (up) $('#say').textContent = facing(); else tell(''); } if (!up) return;
     const half = Math.max(26, Math.min(80, CP.wide + 8)); el.style.setProperty('--half', half + 'deg'); el.style.opacity = CP.wide > 45 ? 0.4 : CP.wide > 25 ? 0.65 : 1; el.style.transform = `translate(-50%,-50%) rotate(${CP.deg.toFixed(1)}deg)`;
   }
   setInterval(turnCone, 2000);
   function paintMe() {
     G.me.clearLayers(); if (!me) return;
     if (me.acc > 25) L.circle(me.p, { radius: me.acc, stroke: false, fillColor: '#1f7bff', fillOpacity: 0.13, interactive: false }).addTo(G.me);
-    L.marker(me.p, { interactive: false, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [0, 0], html: '<div class="cone" hidden></div>' + (P.on ? `<div class="face mine">${pic(P.emoji)}</div>` : `<div class="meDot${Date.now() - me.t > 90e3 ? ' old' : ''}">${course != null && !live() ? `<i style="transform:rotate(${course}deg)"></i>` : ''}</div>`) }) }).addTo(G.me); turnCone();
+    const v = viewHere(), deg = v && toMB(me.p); document.body.classList.toggle('atview', !!v); // at a view spot: the same cone on their own icon, to line up with
+    L.marker(me.p, { interactive: false, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [0, 0], html: (v ? `<div class="aim">${sight(deg, 84, 14)}<div class="poi view big" style="left:${(102 * Math.sin(deg * RAD)).toFixed(1)}px;top:${(-102 * Math.cos(deg * RAD)).toFixed(1)}px">${ICON.view}</div></div>` : '') + '<div class="cone" hidden></div>' + (P.on ? `<div class="face mine">${pic(P.emoji)}</div>` : `<div class="meDot${Date.now() - me.t > 90e3 ? ' old' : ''}">${course != null && !live() ? `<i style="transform:rotate(${course}deg)"></i>` : ''}</div>`) }) }).addTo(G.me); turnCone();
   }
   // The map sizes itself to what matters where the phone is.
   function focus() {
@@ -854,7 +875,8 @@
     const z = Math.max(map.getZoom(), 15), o = innerWidth >= 700 ? 0 : ($('#sheet').offsetHeight - 70) / 2; map.flyTo(map.unproject(map.project(x.p, z).add([0, o]), z), z, { duration: 0.6 });
   }
   const crew = () => { const l = mode === 'fam' ? people.filter(x => !(P.on && x.e === P.emoji)) : []; return l.length ? `<p class="lab">Find someone</p><div class="crew">${l.map(x => `<button class="${stale(x.at) ? 'gray' : ''}" data-meet="${esc(x.e)}"><span class="face sm">${pic(x.e)}</span><span>${esc(x.n || 'No name')}<small>${seen(x.at)}</small></span></button>`).join('')}</div>` : ''; };
-  const listed = p => { if (p.who) return `Seen ${seen(p.seen)}`; if (!p.h) return p.x ? p.x : p.src ? `Listed by ${p.src}. Check that it’s open` : 'Check that it’s open'; const t = paris(), out = (p.to && t.day > p.to) || t.m < R.mins(p.h[0]) || t.m > R.mins(p.h[1]); return `Listed hours ${p.h[0].replace(/^0/, '')} to ${p.h[1]}${out ? ', so likely closed now' : ''}`; };
+  const lookTo = p => ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(toMB(p) / 45) % 8];
+  const listed = p => { if (p.t === 'view') return `Look ${lookTo(p.p)} for Mont Blanc`; if (p.who) return `Seen ${seen(p.seen)}`; if (!p.h) return p.x ? p.x : p.src ? `Listed by ${p.src}. Check that it’s open` : 'Check that it’s open'; const t = paris(), out = (p.to && t.day > p.to) || t.m < R.mins(p.h[0]) || t.m > R.mins(p.h[1]); return `Listed hours ${p.h[0].replace(/^0/, '')} to ${p.h[1]}${out ? ', so likely closed now' : ''}`; };
   let placeC = null, placeK = null;
   function places1(t) { // nearest first
     if (!S) return []; reach(1, false); const k = nearAt + '|' + max; if (placeK !== k) { placeK = k; placeC = {}; }
@@ -898,7 +920,7 @@
     return `${title ? `<p class="gt">${esc(title)}</p>` : ''}<div class="step"><i class="dot ${dot}"></i><div><strong>${esc(big)}</strong><span>${esc(sub)}</span></div></div>${ht}${nx}${warn ? `<p class="${g.back && (plan.shut || plan.rush) ? 'bad' : 'warnt'} gw"><b>${esc(warn)}</b></p>` : ''}${g.back ? outBtn() : ''}`;
   }
   const runList = g => `<h2>To ${esc(g.lift.n)}</h2><ul>${stepList(g.steps)}<li><i class="dot lift"></i><div><strong>Ride ${esc(g.lift.n)}</strong></div></li></ul><div class="safe">Signs, closed ropes and ski patrol come first.</div>`;
-  const goBar = g => `<div class="gb">${g.steps.length || g.back ? `<button data-full>${full ? 'Hide steps' : 'All steps'}</button>` : ''}${g.back || mode === 'view' ? '' : '<button data-gondola>To the gondola</button>'}<button data-end class="end">End</button></div>`;
+  const goBar = g => `${!g.steps.length && viewHere() ? '<button class="btn aimb" data-cone>Line me up with Mont Blanc</button>' : ''}<div class="gb">${g.steps.length || g.back ? `<button data-full>${full ? 'Hide steps' : 'All steps'}</button>` : ''}${g.back || mode === 'view' ? '' : '<button data-gondola>To the gondola</button>'}<button data-end class="end">End</button></div>`;
   function openTo(p, a) { setTuck(false); if (routing) stopBack(); pickWas = null; placeT = null; panel = p; arg = a; pickT = null; full = false; run = null; runTo = null; drawTo(); render(); $('#body').scrollTop = 0; follow = true; buttons(); frame(true); }
   function drawTo() {
     if (routing) return; G.route.clearLayers(); if (!isTo() || !S) { names(); pois(); drawPeople(); return; }
@@ -1024,7 +1046,7 @@
       const n = me.near; let where = '';
       if (me.place === 'valley') where = `You’re in the valley, ${m2(R.dist(me.p, BASE))} from the gondola base.`;
       else if (n && n.d < 40 + me.acc / 2) { const w = (n.kind === 'way' ? map0.ways : map0.lifts)[n.i]; where = w.n ? `You’re ${n.kind === 'way' ? 'on' : 'at'} ${esc(w.n)}${n.kind === 'way' ? ` <span class="mute">(${NAME[w.d].split(',')[0].toLowerCase()})</span>${n.z ? `, at ${M(n.z)}` : ''}` : ''}` : ''; }
-      return `${ownBar()}${where ? `<p class="here">${where}</p>` : ''}${CP.on ? '' : '<p class="mute tip">Tap your icon to see which way you face.</p>'}${loopBtn()}${colorBar()}${placeBar()}${crew()}${nearList()}${facts()}`;
+      return `${ownBar()}${where ? `<p class="here">${where}</p>` : ''}${viewHere() ? '<button class="btn aimb" data-cone>Line me up with Mont Blanc</button>' : ''}${CP.on || viewHere() ? '' : '<p class="mute tip">Tap your icon to see which way you face.</p>'}${loopBtn()}${colorBar()}${placeBar()}${crew()}${nearList()}${facts()}`;
     },
     share() {
       const err = draft.msg ? `<p class="warnt"><b>${esc(draft.msg)}</b></p>` : '';
@@ -1083,7 +1105,7 @@
       const SKY = { 'Soleil': 'Sunny', 'Très nuageux, courtes éclaircies': 'Mostly cloudy', 'Nuageux': 'Cloudy', 'Couvert': 'Overcast', 'Neige': 'Snow', 'Averses de neige': 'Snow showers', 'Pluie': 'Rain', 'Brouillard': 'Fog' };
       const w = S && S.weather.filter(x => /^(TETE DES SAIX|PLATEAU DES SAIX)/.test(x.place)), f = c => `${c}°C (${Math.round(c * 9 / 5 + 32)}°F)`;
       return X + `<h2>Good to know</h2>${w && w.length ? `<h3>Weather from the resort</h3><ul>${w.map(x => `<li><div><strong>${/^TETE/.test(x.place) ? 'Top of Tête des Saix, 2,120 m' : 'Top of the gondola, 1,600 m'}</strong><span>${[x.temp[0] != null ? `${f(x.temp[0])} morning, ${f(x.temp[1])} afternoon` : '', SKY[x.sky[1]] || '', x.wind ? `wind ${x.wind} km/h` : '', x.snow ? `${x.snow} cm of snow` : ''].filter(Boolean).join(', ')}</span></div></li>`).join('')}</ul>${w[0].risk ? `<p>Avalanche risk: <b>${w[0].risk} of 5</b>. Stay on open trails.</p>` : ''}` : ''}
-      <h3>On the map</h3><ul>${['V', 'B', 'R', 'N'].map(d => `<li><i class="dot ${d}"></i><div><strong>${NAME[d]}</strong></div></li>`).join('')}<li><i class="dot lift"></i><div><strong>Open lift</strong></div></li><li><i class="dot"></i><div><strong>Gray and dotted: closed</strong><span>Dashed color: partly open or reserved. Thin dotted color: a link the resort gives no status for</span></div></li><li><i class="dot way"></i><div><strong>Arrowheads: which way it goes</strong><span>Two back to back: it goes both ways</span></div></li></ul>
+      <h3>On the map</h3><ul>${['V', 'B', 'R', 'N'].map(d => `<li><i class="dot ${d}"></i><div><strong>${NAME[d]}</strong></div></li>`).join('')}<li><i class="dot lift"></i><div><strong>Open lift</strong></div></li><li><i class="poi view">${ICON.view}</i><div><strong>Mont Blanc view</strong><span>The teal cone points at it</span></div></li><li><i class="dot"></i><div><strong>Gray and dotted: closed</strong><span>Dashed color: partly open or reserved. Thin dotted color: a link the resort gives no status for</span></div></li><li><i class="dot way"></i><div><strong>Arrowheads: which way it goes</strong><span>Two back to back: it goes both ways</span></div></li></ul>
       <div class="safe">Signs, closed ropes and ski patrol come first. In an emergency call <a href="tel:112">112</a>.</div>
       ${mode === 'view' ? '' : `<button class="btn" data-share>Send this map to someone</button><p class="mute">${mode === 'fam' ? 'The link is the private family one: it shows the chalet and who’s sharing. Send it only to people skiing with you.' : home ? 'The link you share includes the chalet’s position, so send it only to family.' : 'This map doesn’t know the chalet yet.'}</p>`}
       ${me && mode !== 'view' && !live() ? '<button class="btn soft" data-cone>Show which way I’m facing</button>' : ''}
@@ -1120,7 +1142,12 @@
     eat(t) {
       const l = places1(t); return X + `<h2>${t === 'wc' ? 'Toilets' : 'Food'} nearest ${me && me.place === 'slopes' ? 'you' : 'our gondola'}</h2><p class="mute">Hours are the listed ones, not checked live.</p>` + (l.length ? `<ul class="near">${l.slice(0, 12).map(x => `<li class="tap" data-go="${map0.places.indexOf(x.p)}"><i class="poi ${t} big">${ICON[t]}</i><div><strong>${esc(PN(x.p))}</strong><span>${x.w.on ? 'You’re here' : esc(far1(x.w))}${x.w.stuck ? '. Drag lift back' : ''}</span><span class="mute">${esc((x.p.w ? x.p.w + '. ' : '') + listed(x.p))}</span></div><em>›</em></li>`).join('')}</ul>` : `<p>${S ? 'None on this map can be reached from here on open lifts and trails.' : 'This phone hasn’t reached the resort’s status yet.'}</p>`);
     },
-    place(p) { if (p.t !== 'aid') { const w = placeWay(p); return X + `<h2>${esc(PN(p))}</h2><p>${esc((p.w ? p.w + '. ' : '') + listed(p))}.</p>${w && !w.on ? `<button class="btn" data-go="${map0.places.indexOf(p)}">Show me the way, ${Math.max(1, Math.round(w.minutes))} min</button>` : ''}`; } return X + `<h2>${esc(p.n || { wc: 'Toilets', aid: 'Ski patrol post', food: 'Food' }[p.t])}</h2><p>${{ food: 'Restaurant or bar. Check that it’s open.', wc: 'Public toilets', aid: 'First aid. In an emergency call 112.' }[p.t]}${me && inArea() ? ` ${m2(R.dist(me.p, p.p))} from you in a straight line.` : ''}</p>`; },
+    place(p) {
+      if (p.t === 'view') {
+        const w = placeWay(p), here = viewHere() === p;
+        return X + `<h2 class="wh"><i class="poi view big">${ICON.view}</i>Mont Blanc view</h2><p><b>${esc(p.w)}.</b> Look ${lookTo(p.p)}, ${Math.round(toMB(p.p))}° on a compass. It’s ${Math.round(R.dist(p.p, MB) / 1000)} km away, so it takes a clear day.</p>${here ? '<button class="btn big" data-cone>Line me up</button><p>Turn until your blue cone covers the teal one.</p>' : `${w && !w.on ? `<button class="btn" data-go="${map0.places.indexOf(p)}">Show me the way, ${Math.max(1, Math.round(w.minutes))} min</button>` : S && !w ? '<p>The map can’t find an open way there right now.</p>' : ''}${mode === 'view' ? '' : '<p>When you get there, your own icon shows the same teal cone. Turn until your blue cone covers it.</p>'}`}${p.ok ? '' : '<p class="mute">Worked out from the ground’s height. Nobody has checked it there yet.</p>'}`;
+      }
+      if (p.t !== 'aid') { const w = placeWay(p); return X + `<h2>${esc(PN(p))}</h2><p>${esc((p.w ? p.w + '. ' : '') + listed(p))}.</p>${w && !w.on ? `<button class="btn" data-go="${map0.places.indexOf(p)}">Show me the way, ${Math.max(1, Math.round(w.minutes))} min</button>` : ''}`; } return X + `<h2>${esc(p.n || { wc: 'Toilets', aid: 'Ski patrol post', food: 'Food' }[p.t])}</h2><p>${{ food: 'Restaurant or bar. Check that it’s open.', wc: 'Public toilets', aid: 'First aid. In an emergency call 112.' }[p.t]}${me && inArea() ? ` ${m2(R.dist(me.p, p.p))} from you in a straight line.` : ''}</p>`; },
   };
   // ---------- hiding the menu ----------
   let tuck = false, hadWay = false, hadBad = false;
@@ -1217,7 +1244,7 @@ document.addEventListener('click', e => { if (e.target.closest('#me, #go, [data-
   setInterval(() => { if (!document.hidden) refresh(); }, 20e3);
   setInterval(() => { if (document.hidden) return; head(); if (me) paintMe(); if (people.length) drawPeople(); if (!panel || panel === 'bus' || panel === 'who' || (placeT && placeT.who)) render(); }, 30e3);
   // A newer version of this page loads by itself when someone comes back to it, never in the middle of something.
-  const APP = '32'; let newer = false;
+  const APP = '33'; let newer = false;
   const fresh = async () => { try { const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim(); newer = /^\d+$/.test(v) && +v > +APP && sessionStorage.getItem('ski.tried') !== v; if (newer) { newer = v; navigator.serviceWorker?.getRegistration().then(g => g && g.update()).catch(() => { }); } } catch { } };
   const swap = async () => { await fresh(); if (!newer || routing || (starting && (draft.name || draft.pick || draft.wait || draft.ask)) || panel || document.hidden) return; try { sessionStorage.setItem('ski.tried', newer); } catch { return; } location.reload(); };
   const wake = () => { if (document.hidden) { if (Date.now() - P.sent > 8e3) beat(true, true); return; } woke = Date.now(); refresh(); look(); swap(); if (watch != null) locate(false); };
