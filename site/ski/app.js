@@ -97,6 +97,9 @@
   map.on('zoomend', levels);
   const wState = w => R.stateOf(w.k, idx), info = k => k.map(x => idx.get(x)).find(Boolean);
 
+  // The resort's own crowd note on an open lift. It's a general note, not a measured wait.
+  const CROWD = /(forte|grosse|grande|importante)s? affluence/i, crowd = l => { const x = info(l.k), t = paris(); return !!(x && x.msg && CROWD.test(x.msg) && x.state === 'O' && paris(new Date(S.read_at)).day === t.day && !(x.to && t.m > R.mins(x.to))); };
+
   // ---------- which way it goes ----------
   // Small arrowheads along a line, in the order of its points: trails are stored the way they're skied, lifts bottom to top.
   // They're drawn on the map's own canvas, at the same spots however the map is moved. From afar only the lifts get them: on thin lines the gaps would look like "partly open".
@@ -205,8 +208,12 @@
     }
     const seen = new Set();
     for (const m of G.pins.getLayers()) { const q = map.latLngToContainerPoint(m.getLatLng()); boxes.push([q.x - 60, q.y - 46, q.x + 60, q.y + 4]); }
+    for (const l of map0.lifts) { // busy lifts come before food, toilets and other names
+      if (!crowd(l)) continue; const big = z >= 13.5, w = big ? l.n.length * 7.5 + 90 : 78, at = [0.5, 0.35, 0.65, 0.2, 0.8].map(f => [0, 1].map(k => l.c[0][k] + (l.c.at(-1)[k] - l.c[0][k]) * f)).find(p => fits(p, w, 26));
+      if (at) { L.marker(at, { zIndexOffset: 600, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<span class="busy">${big ? esc(l.n) + ': very' : 'Very'} busy</span>` }) }).on('click', () => show('lift', map0.lifts.indexOf(l))).addTo(G.names); if (big) seen.add(l); }
+    }
     drawPlaces(z); if (z < 13.5) return heights();
-    for (const l of [...map0.lifts].sort((a, c) => c.L - a.L)) { if (l.t === 'magic_carpet' || (z < 15 && l.L < (z < 14.25 ? 1200 : 600))) continue; const o = R.stateOf(l.k, idx) === 'o'; if (!l.k.length) continue; place(l.c, l.n, o ? 'L' : 'off'); }
+    for (const l of [...map0.lifts].sort((a, c) => c.L - a.L)) { if (l.t === 'magic_carpet' || (z < 15 && l.L < (z < 14.25 ? 1200 : 600))) continue; const o = R.stateOf(l.k, idx) === 'o'; if (!l.k.length || seen.has(l)) continue; place(l.c, l.n, o ? 'L' : 'off'); }
     for (const w of [...map0.ways].sort((a, c) => c.L - a.L)) { if (!w.n || !w.k.length || seen.has(w.n + w.d) || tooSteep(w)) continue; const s = wState(w); if (z < 15 && (w.L < (z < 14.25 ? 900 : 450) || !/[op]/.test(s))) continue; if (place(w.c, w.n, /[op]/.test(s) ? w.d : 'off')) seen.add(w.n + w.d); }
     heights();
   }
@@ -883,7 +890,7 @@
     else if (x.t === 'ride') [dot, big, sub] = ['lift', `Stay on ${x.n}`, 'Get off at the top'];
     else if (x.t === 'ski') [dot, big, sub] = [x.d, x.n ? `Ski ${x.n}` : 'Follow the link', `${C(x.d)}, ${m2(x.L)}${x.unlisted ? ', check the signs' : ''}`];
     else if (x.t === 'down') [dot, big, sub] = ['gondola', `Ride ${x.n} down`, x.to ? `Last ride ${x.to}` : 'Gondola'];
-    else if (x.t === 'lift') [dot, big, sub] = ['lift', `Ride ${x.n}`, x.to ? `Last ride ${x.to}` : LK[map0.lifts[x.l].t]];
+    else if (x.t === 'lift') [dot, big, sub] = ['lift', `Ride ${x.n}`, (x.to ? `Last ride ${x.to}` : LK[map0.lifts[x.l].t]) + (crowd(map0.lifts[x.l]) ? '. Very busy' : '')];
     else { const y = g.steps[1]; [dot, big, sub] = ['walk', 'Walk or glide', `${m2(x.L)} to ${y ? y.n || 'the next trail' : g.back ? 'the gondola' : g.run ? g.lift.n : g.x.n}`]; }
     let warn = '';
     if (g.back && plan.village) warn = [x && 'Get picked up there.', dragIn(plan.steps) && `Includes a drag lift, ${dragIn(plan.steps).n}.`, plan.used > plan.asked && `Includes a ${['', 'green', 'blue', 'red', 'black'][plan.hardest]} trail.`, old].filter(Boolean).join(' ');
@@ -892,8 +899,8 @@
     else if (g.x.place && g.x.place.who) warn = [...meetWarn(g.x).slice(0, 2), old].filter(Boolean).join(' ');
     else { const ex = g.x.place ? g.x.stuck && 'drag' : exitOf(g.x.key), h = !g.on && harder(g.x), dl = !g.on && dragIn(g.x.steps); warn = dl ? `Includes a drag lift, ${dl.n}. There’s no other open way.${h ? ` Also a ${C(h.d).toLowerCase()} trail.` : ''}` : h ? `The way includes a ${C(h.d).toLowerCase()} trail${h.n ? ', ' + h.n : ''}.` : ex ? '' : old; if (ex) warn = (ex === 'drag' ? g.x.place ? `The way back from ${g.x.n} needs a drag lift.` : `${g.x.n} ends at a drag lift. That’s the only way back.` : `The map finds no open way back from the end of ${g.x.n}.`) + (warn ? ' ' + warn : ''); }
     const sx = steepStep(g.steps, !g.back && g.x && g.x.n); if (sx && !(sx.n && warn.includes(sx.n))) warn += `${warn ? ' ' : ''}The way includes ${sx.n || 'a link'}, steeper than ${limit}%.`;
-    const ch = x && x.t !== 'lift' && x.t !== 'down' && g.steps.slice(1).find(s => s.t === 'lift' || s.t === 'down'), next = ch ? { n: ch.n, to: ch.to } : g.run && x ? { n: g.lift.n, to: (info(g.lift.k) || {}).to } : g.back && x && plan.goal >= 0 ? { n: 'gondola down', to: (info(map0.lifts[plan.goal].k) || {}).to } : null;
-    const nx = next && next.to ? `<p class="nx">Next lift: ${esc(next.n)}, last ride <b>${next.to}</b></p>` : '';
+    const ch = x && x.t !== 'lift' && x.t !== 'down' && g.steps.slice(1).find(s => s.t === 'lift' || s.t === 'down'), next = ch ? { n: ch.n, to: ch.to, l: map0.lifts[ch.l] } : g.run && x ? { n: g.lift.n, l: g.lift, to: (info(g.lift.k) || {}).to } : g.back && x && plan.goal >= 0 ? { n: 'gondola down', to: (info(map0.lifts[plan.goal].k) || {}).to } : null;
+    const nx = next && next.to ? `<p class="nx">Next lift: ${esc(next.n)}, last ride <b>${next.to}</b>${next.l && crowd(next.l) ? '. <b class="warnt">Very busy</b>' : ''}</p>` : '';
     const hr = !g.back && g.x && !g.x.place && g.x.ways && runOf(map0.ways[g.x.ways[0]]), ht = hr && hr.top - hr.bot > 3 ? `<p class="nx ht">${esc(g.x.n)}: ${M(hr.top)} down to ${M(hr.bot)}, ${limit && hr.L > 450 ? `steepest 300 m <b>${hr.far}%</b>` : hr.L > 250 ? `steepest <b>${hr.max}%</b>` : `slope <b>${hr.avg}%</b>`}</p>` : '';
     return `${title ? `<p class="gt">${esc(title)}</p>` : ''}<div class="step"><i class="dot ${dot}"></i><div><strong>${esc(big)}</strong><span>${esc(sub)}</span></div></div>${ht}${nx}${warn ? `<p class="${g.back && (plan.shut || plan.rush) ? 'bad' : 'warnt'} gw"><b>${esc(warn)}</b></p>` : ''}${g.back ? outBtn() : ''}`;
   }
@@ -941,8 +948,8 @@
   const tag = s => `<span class="tag ${s}">${TAG[s]}</span>`;
   const m2 = v => v < 950 ? `${Math.round(v / 50) * 50 || 50} m` : `${(v / 1000).toFixed(1)} km`;
 
-  function liftLine(l) { const x = info(l.k), s = R.stateOf(l.k, idx), t = paris().m; if (!x) return ''; if (s === 'c') return 'Closed'; const h = x.to ? (t < R.mins(x.from) ? `Opens ${x.from}, last ride ${x.to}` : t > R.mins(x.to) ? `Closed for today (last ride was ${x.to})` : `Until ${x.to}`) : ''; return h + (x.msg ? (h ? '. ' : '') + note(x) : ''); }
-  const NOTES = [[/r[ée]serv.*(luge)/i, 'For sledding only'], [/r[ée]serv.*esf/i, 'Reserved for the ski school'], [/r[ée]serv.*(ski ?club|entra)/i, 'Reserved for ski club training'], [/r[ée]serv.*comp/i, 'Reserved for races'], [/uniquement.*luge/i, 'For sledding only'], [/d[ée]chausser/i, 'You may have to take your skis off for a short stretch']];
+  function liftLine(l) { const x = info(l.k), s = R.stateOf(l.k, idx), t = paris().m; if (!x) return ''; if (s === 'c') return 'Closed'; const h = x.to ? (t < R.mins(x.from) ? `Opens ${x.from}, last ride ${x.to}` : t > R.mins(x.to) ? `Closed for today (last ride was ${x.to})` : `Until ${x.to}`) : ''; return h + (x.msg && !CROWD.test(x.msg) ? (h ? '. ' : '') + note(x) : ''); }
+  const NOTES = [[CROWD, 'The resort says it’s very busy'], [/r[ée]serv.*(luge)/i, 'For sledding only'], [/r[ée]serv.*esf/i, 'Reserved for the ski school'], [/r[ée]serv.*(ski ?club|entra)/i, 'Reserved for ski club training'], [/r[ée]serv.*comp/i, 'Reserved for races'], [/uniquement.*luge/i, 'For sledding only'], [/d[ée]chausser/i, 'You may have to take your skis off for a short stretch']];
   const note = x => { for (const [r, t] of NOTES) if (r.test(x.msg)) return t; return 'Resort note: ' + x.msg; };
 
   function busBox(t) {
@@ -958,7 +965,7 @@
   }
   const stepList = steps => steps.map(s => {
     if (s.t === 'ski') { const x = info(map0.ways[s.w].k), n = x && x.msg ? '. ' + note(x) : ''; return `<li><i class="dot ${s.d}"></i><div><strong>${s.n ? 'Ski ' + esc(s.n) : 'Follow the short link'}</strong><span>${NAME[s.d].split(',')[0]}, ${m2(s.L)}${steepStep([s]) ? `. Steeper than ${limit}%` : ''}${s.unlisted ? '. No status for this bit, so check the signs' : ''}${esc(n)}</span></div></li>`; }
-    if (s.t === 'lift') return `<li><i class="dot lift"></i><div><strong>Ride ${esc(s.n)}</strong><span>${LK[map0.lifts[s.l].t]}${s.to ? `, last ride ${s.to}` : ''}</span></div></li>`;
+    if (s.t === 'lift') return `<li><i class="dot lift"></i><div><strong>Ride ${esc(s.n)}</strong><span>${LK[map0.lifts[s.l].t]}${s.to ? `, last ride ${s.to}` : ''}${crowd(map0.lifts[s.l]) ? '. <b class="warnt">Very busy</b>' : ''}</span></div></li>`;
     if (s.t === 'down') return `<li><i class="dot gondola"></i><div><strong>Ride ${esc(s.n)} down</strong><span>Gondola${s.to ? `, last ride ${s.to}` : ''}</span></div></li>`;
     return `<li><i class="dot walk"></i><div><strong>Walk or glide ${m2(s.L)}</strong></div></li>`;
   }).join('');
@@ -1066,7 +1073,7 @@
         const l = S.lifts.filter(x => plain(x.sector).startsWith(a) && x.type !== 'TR'), t = T.filter(x => plain(x.sector).startsWith(a)); const ord = { V: 1, B: 2, R: 3, N: 4 };
         t.sort((x, y) => ord[x.type.at(-1)] - ord[y.type.at(-1)]);
         const st = x => R.stateOf([R.keyOf(x)], idx);
-        return `<h3>${NM[a]}: ${t.filter(ok).length} of ${t.length} trails</h3><ul>${l.map(x => { const i = lf.get(R.keyOf(x)); return `<li class="${i != null ? 'tap' : ''}" ${i != null ? `data-l="${i}"` : ''}><i class="dot lift ${ok(x) ? '' : 'off'}"></i><div><strong>${esc(i != null ? map0.lifts[i].n : nice(x.name))}</strong><span>${ok(x) && x.to ? 'Lift, until ' + x.to : 'Lift'}</span></div>${tag(st(x))}</li>`; }).join('')}${t.map(x => { const i = ways.get(R.keyOf(x)); if (i != null && tooSteep(map0.ways[i])) return ''; return `<li class="${i != null ? 'tap' : ''}" ${i != null ? `data-w="${i}"` : ''}><i class="dot ${x.type.at(-1)} ${ok(x) ? '' : 'off'}"></i><div><strong>${esc(nice(x.name))}</strong>${x.msg ? `<span>${esc(note(x))}</span>` : ''}</div>${tag(st(x))}</li>`; }).join('')}</ul>`;
+        return `<h3>${NM[a]}: ${t.filter(ok).length} of ${t.length} trails</h3><ul>${l.map(x => { const i = lf.get(R.keyOf(x)); return `<li class="${i != null ? 'tap' : ''}" ${i != null ? `data-l="${i}"` : ''}><i class="dot lift ${ok(x) ? '' : 'off'}"></i><div><strong>${esc(i != null ? map0.lifts[i].n : nice(x.name))}</strong><span>${ok(x) && x.to ? 'Lift, until ' + x.to : 'Lift'}${i != null && crowd(map0.lifts[i]) ? '. <b class="warnt">Very busy</b>' : ''}</span></div>${tag(st(x))}</li>`; }).join('')}${t.map(x => { const i = ways.get(R.keyOf(x)); if (i != null && tooSteep(map0.ways[i])) return ''; return `<li class="${i != null ? 'tap' : ''}" ${i != null ? `data-w="${i}"` : ''}><i class="dot ${x.type.at(-1)} ${ok(x) ? '' : 'off'}"></i><div><strong>${esc(nice(x.name))}</strong>${x.msg ? `<span>${esc(note(x))}</span>` : ''}</div>${tag(st(x))}</li>`; }).join('')}</ul>`;
       }).join('');
     },
     steep() {
@@ -1116,7 +1123,7 @@
       return X + `<h2><i class="dot ${x.d}"></i> ${esc(x.n)}</h2><p><b>${NAME[x.d]}</b>, ${m2(x.L)} long. ${x.on ? 'You’re on it.' : `About ${Math.max(1, Math.round(x.minutes))} min to its start.`}</p>${slope(map0.ways[x.ways[0]])}${!x.on && harder(x) ? `<p class="warnt"><b>Before you go: the way there includes a ${CN[harder(x).d]?.toLowerCase() || 'harder'} trail${harder(x).n ? ', ' + esc(harder(x).n) : ''}.${panel === 'col' && colMax > R.RANK[x.d] && !colPick ? '' : ''}</b></p>` : ''}${x.on ? '' : `<h3>${me && me.place === 'slopes' ? 'How to get there' : 'From the bottom of our gondola'}</h3>${dragIn(x.steps) ? '<p class="warnt"><b>Includes a drag lift. There’s no other open way.</b></p>' : ''}<ul>${stepList(x.steps)}<li><i class="dot ${x.d}"></i><div><strong>Start of ${esc(x.n)}</strong></div></li></ul>`}${exitOf(x.key) ? `<p class="warnt"><b>${exitOf(x.key) === 'drag' ? 'It ends at a drag lift. That’s the only way back.' : 'The map finds no open way back from its end.'}</b></p>` : (o => o != null ? `<p>From its end, the way leads on to ${esc(map0.lifts[o].n)}.</p>` : '')(onward(x))}${panel === 'col' && colQuick ? `<button class="btn soft" data-quick>Quicker way: ${Math.max(1, Math.round(colQuick.minutes))} min, but it includes a ${CN[harder(colQuick).d].toLowerCase()} trail</button>` : ''}<div class="safe">Signs, closed ropes and ski patrol come first.</div>`;
     },
     trail(i) { const w = map0.ways[i], s = wState(w), x = info(w.k), all = map0.ways.filter(v => v.n && v.n === w.n && v.k[0] === w.k[0]).reduce((a, v) => a + v.L, 0) || w.L, ru = runOf(w); return X + `<h2>${esc(w.n || 'Link between trails')}</h2><p>${NAME[w.d]}, ${m2(ru && all < ru.L * 1.35 ? ru.L : all)} ${tag(s)}</p>${x && x.msg ? `<p>${esc(note(x))}</p>` : ''}${s === 'p' && !(x && x.msg) ? '<p>One half is open and the other is closed. The resort doesn’t say where it splits, so check the signs.</p>' : ''}${s === 'u' ? '<p>The resort gives no status for this bit.</p>' : ''}${tooSteep(w) ? `<p class="warnt"><b>Steeper than your ${limit}% limit.</b></p>` : ''}${slope(w)}${wayTo(w)}<button class="btn soft" data-x>Show all trails</button>`; },
-    lift(i) { const l = map0.lifts[i], s = R.stateOf(l.k, idx); return X + `<h2>${esc(l.n)}</h2><p>${LK[l.t]}, ${m2(l.L)} ${tag(s)}</p>${l.c[0][2] && l.c.at(-1)[2] ? `<div class="facts hts"><div>Bottom<b>${M(l.c[0][2])}</b></div><div>Top<b>${M(l.c.at(-1)[2])}</b></div><div>Climb<b>${M(l.c.at(-1)[2] - l.c[0][2])}</b></div></div>` : ''}<p>${esc(liftLine(l))}</p><button class="btn soft" data-x>Show all trails</button>`; },
+    lift(i) { const l = map0.lifts[i], s = R.stateOf(l.k, idx); return X + `<h2>${esc(l.n)}</h2><p>${LK[l.t]}, ${m2(l.L)} ${tag(s)}</p>${l.c[0][2] && l.c.at(-1)[2] ? `<div class="facts hts"><div>Bottom<b>${M(l.c[0][2])}</b></div><div>Top<b>${M(l.c.at(-1)[2])}</b></div><div>Climb<b>${M(l.c.at(-1)[2] - l.c[0][2])}</b></div></div>` : ''}${crowd(l) ? '<p class="warnt"><b>The resort says this lift is very busy these days.</b></p><p class="mute">That’s the resort’s own note. It gives no minutes.</p>' : ''}<p>${esc(liftLine(l))}</p><button class="btn soft" data-x>Show all trails</button>`; },
     eat(t) {
       const l = places1(t); return X + `<h2>${t === 'wc' ? 'Toilets' : 'Food'} nearest ${me && me.place === 'slopes' ? 'you' : 'our gondola'}</h2><p class="mute">Hours are the listed ones, not checked live.</p>` + (l.length ? `<ul class="near">${l.slice(0, 12).map(x => `<li class="tap" data-go="${map0.places.indexOf(x.p)}"><i class="poi ${t} big">${ICON[t]}</i><div><strong>${esc(PN(x.p))}</strong><span>${x.w.on ? 'You’re here' : esc(far1(x.w))}${x.w.stuck ? '. Drag lift back' : ''}</span><span class="mute">${esc((x.p.w ? x.p.w + '. ' : '') + listed(x.p))}</span></div><em>›</em></li>`).join('')}</ul>` : `<p>${S ? 'None on this map can be reached from here on open lifts and trails.' : 'This phone hasn’t reached the resort’s status yet.'}</p>`);
     },
@@ -1217,7 +1224,7 @@ document.addEventListener('click', e => { if (e.target.closest('#me, #go, [data-
   setInterval(() => { if (!document.hidden) refresh(); }, 20e3);
   setInterval(() => { if (document.hidden) return; head(); if (me) paintMe(); if (people.length) drawPeople(); if (!panel || panel === 'bus' || panel === 'who' || (placeT && placeT.who)) render(); }, 30e3);
   // A newer version of this page loads by itself when someone comes back to it, never in the middle of something.
-  const APP = '32'; let newer = false;
+  const APP = '34'; let newer = false;
   const fresh = async () => { try { const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim(); newer = /^\d+$/.test(v) && +v > +APP && sessionStorage.getItem('ski.tried') !== v; if (newer) { newer = v; navigator.serviceWorker?.getRegistration().then(g => g && g.update()).catch(() => { }); } } catch { } };
   const swap = async () => { await fresh(); if (!newer || routing || (starting && (draft.name || draft.pick || draft.wait || draft.ask)) || panel || document.hidden) return; try { sessionStorage.setItem('ski.tried', newer); } catch { return; } location.reload(); };
   const wake = () => { if (document.hidden) { if (Date.now() - P.sent > 8e3) beat(true, true); return; } woke = Date.now(); refresh(); look(); swap(); if (watch != null) locate(false); };

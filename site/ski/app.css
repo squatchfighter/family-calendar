@@ -171,3 +171,6 @@ html,body{overscroll-behavior:none}#body{overscroll-behavior:contain;padding-top
 #soon button{min-height:44px;border-radius:11px;padding:0 16px;font-size:16px;font-weight:700;background:rgba(255,255,255,.6);color:inherit}#soon [data-soon=go]{flex:1;background:var(--navy);color:#fff;padding:0 8px}
 #soon.now{background:var(--bad);color:#fff}#soon.now [data-soon=go]{background:#fff;color:var(--bad)}#soon.now [data-soon=ok]{background:rgba(255,255,255,.22)}
 @media (max-width:699px){.soon #steep{display:none!important}.soon #sheet{max-height:min(62vh,calc(100vh - var(--soon,0px) - 12px))}}
+
+/* the resort's crowd note */
+.busy{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:700 13px/1 -apple-system,"SF Pro Text",sans-serif;color:#3b2a00;background:#ffd766;border-radius:8px;padding:6px 8px;box-shadow:0 0 0 1.5px #3b2a00,0 2px 6px rgba(15,39,71,.4);cursor:pointer}.go .busy,.pick .busy{display:none}
