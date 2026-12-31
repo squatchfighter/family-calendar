@@ -3,59 +3,27 @@
 <head>
 <meta charset="utf-8">
 <title>Ski map</title>
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0f2747">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Ski map">
-<link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="lib/leaflet.css">
-<link rel="stylesheet" href="app.css?v=36">
+<style>
+html,body{height:100%;margin:0}
+body{display:flex;align-items:center;justify-content:center;text-align:center;background:#0f2747;color:#fff;font:18px/1.45 -apple-system,system-ui,sans-serif}
+main{padding:24px}
+h1{font-size:28px;margin:0 0 8px}
+p{margin:0;opacity:.85}
+</style>
 </head>
 <body>
-<div id="map" aria-label="Ski map"></div>
-
-<header id="top">
-  <button id="live" class="pill" aria-live="polite"><i></i><span>Getting the lift status…</span></button>
-</header>
-<div id="warn" role="status" hidden></div>
-<div id="soon" role="alert" hidden></div>
-<div id="say" role="status" hidden></div>
-
-<div id="side">
-  <button id="me" class="round" aria-label="Follow my location">
-    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M20.5 3.5 3.8 10.6c-.9.4-.8 1.6.1 1.8l6.6 1.5c.3.1.5.3.6.6l1.5 6.6c.2.9 1.4 1 1.8.1z" fill="currentColor"/></svg>
-    <b>Follow me</b>
-  </button>
-  <button id="all" class="round" aria-label="Show the whole resort">
-    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="m2.5 19 6-10.5 3.6 6 2.4-3.6L21.5 19z" fill="currentColor"/></svg>
-  </button>
-  <button id="steep" class="round" aria-label="Choose how steep">
-    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 5v14h18z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
-    <b>Steepness</b>
-  </button>
-</div>
-
-<div id="start" role="dialog" aria-label="Who’s skiing?" hidden></div>
-
-<section id="sheet" aria-label="Details">
-  <button id="grip" aria-label="Hide the menu" aria-expanded="true"><i></i></button>
-  <button id="slim" hidden></button>
-  <div id="body"></div>
-  <nav id="bar">
-    <button id="go" class="main">Back to the gondola</button>
-    <button data-p="open">What’s open</button>
-    <button data-p="bus">Buses</button>
-    <button data-p="share" id="shareb" hidden>Share</button>
-    <button data-p="info">Info</button>
-  </nav>
-</section>
-
-<script src="lib/leaflet.js"></script>
-<script src="router.js?v=36"></script>
-<script src="app.js?v=36"></script>
+<main><h1>The ski map is closed</h1><p>Location sharing is off.</p></main>
+<script>
+// Removes the copy of the map that phones saved for use without signal.
+(async () => {
+  try { for (const g of await navigator.serviceWorker.getRegistrations()) if (new URL(g.scope).pathname.endsWith('/ski/')) await g.unregister(); } catch { }
+  try { for (const k of await caches.keys()) if (k.startsWith('ski-')) await caches.delete(k); } catch { }
+})();
+</script>
 </body>
 </html>

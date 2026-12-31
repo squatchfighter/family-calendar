@@ -72,9 +72,14 @@ no-school days and breaks, and the next Notre Dame, FCK and USWNT games.
 
 ## Ski map (`site/ski/`)
 
-A separate page at `/family-calendar/ski/`. It doesn't touch the kitchen display.
+**Closed since 2026-12-31.** `/family-calendar/ski/` only says the map is closed, and clears the copy phones saved.
+The location sharing service (Cloudflare Worker `ski-family`) has its public address switched off; nothing in it was deleted.
 
-- `site/ski/`: the map (page, routes, trail lines, background tiles). It works offline after the first visit.
+To reopen: replace `site/ski/` with `ski/app/`, set the version to 38 or higher in all four places
+(`version.txt`, `app.js`, `index.html`, `sw.js`), and turn the Worker's workers.dev address back on.
+The build scripts in `ski/` expect the map in `site/ski/`.
+
+- `ski/app/`: the map (page, routes, trail lines, background tiles). It works offline after the first visit.
 - `.github/workflows/ski-status.yml` + `ski/status-loop.mjs`: rechecks the resort's bulletin every 5 minutes
   during ski hours and writes it to the `ski-status` branch. Stops by itself after `LAST_DAY`.
 - `ski/fetch-map.mjs`, `ski/build-map.mjs`, `ski/make-tiles.py`: rebuild the trail lines and background.

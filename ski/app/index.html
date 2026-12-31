@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ski map</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0f2747">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ski map">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="lib/leaflet.css">
+<link rel="stylesheet" href="app.css?v=36">
+</head>
+<body>
+<div id="map" aria-label="Ski map"></div>
+
+<header id="top">
+  <button id="live" class="pill" aria-live="polite"><i></i><span>Getting the lift status…</span></button>
+</header>
+<div id="warn" role="status" hidden></div>
+<div id="soon" role="alert" hidden></div>
+<div id="say" role="status" hidden></div>
+
+<div id="side">
+  <button id="me" class="round" aria-label="Follow my location">
+    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M20.5 3.5 3.8 10.6c-.9.4-.8 1.6.1 1.8l6.6 1.5c.3.1.5.3.6.6l1.5 6.6c.2.9 1.4 1 1.8.1z" fill="currentColor"/></svg>
+    <b>Follow me</b>
+  </button>
+  <button id="all" class="round" aria-label="Show the whole resort">
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="m2.5 19 6-10.5 3.6 6 2.4-3.6L21.5 19z" fill="currentColor"/></svg>
+  </button>
+  <button id="steep" class="round" aria-label="Choose how steep">
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 5v14h18z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>
+    <b>Steepness</b>
+  </button>
+</div>
+
+<div id="start" role="dialog" aria-label="Who’s skiing?" hidden></div>
+
+<section id="sheet" aria-label="Details">
+  <button id="grip" aria-label="Hide the menu" aria-expanded="true"><i></i></button>
+  <button id="slim" hidden></button>
+  <div id="body"></div>
+  <nav id="bar">
+    <button id="go" class="main">Back to the gondola</button>
+    <button data-p="open">What’s open</button>
+    <button data-p="bus">Buses</button>
+    <button data-p="share" id="shareb" hidden>Share</button>
+    <button data-p="info">Info</button>
+  </nav>
+</section>
+
+<script src="lib/leaflet.js"></script>
+<script src="router.js?v=36"></script>
+<script src="app.js?v=36"></script>
+</body>
+</html>
